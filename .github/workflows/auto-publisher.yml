@@ -3,7 +3,7 @@ name: Education Update Hub Auto Publisher
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 */2 * * *"
+    - cron: "30 3 * * *"  # रोज सुबह 9:00 बजे IST (एक बार)
 
 concurrency:
   group: education-update-hub-publisher
@@ -42,7 +42,8 @@ jobs:
       - name: Run AI Auto Publisher
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENROUTER_MODEL: openrouter/free
+          OPENROUTER_MODEL: baidu/ernie-5.5-flash-preview:free
+          OPENROUTER_FALLBACK_MODELS: google/gemma-4-31b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free
           MAX_AI_POSTS_PER_RUN: "5"
         run: python -u bot/monitor.py
 
