@@ -1,4 +1,5 @@
 from __future__ import annotations
+from datetime import date
 import json, logging, os, re, time, requests, io, ast
 from bs4 import BeautifulSoup
 log=logging.getLogger('EUH_AI')
@@ -204,50 +205,73 @@ def normalize_date(v):
         return valid(int(m.group(1)),n,int(m.group(3))) if n else ''
     return s
 
-def call(prompt, retry=False):
+def call(prompt, retry=False, model=None):
+    """Call a named OpenRouter model and return parsed JSON.
+
+    Do not rely on openrouter/free's random model selection: a routed model may
+    spend the entire output budget on reasoning and return no JSON content.
+    The workflow supplies a primary and fallback free model explicitly.
+    """
+    model = (model or MODEL).strip()
     headers={
         'Authorization':f'Bearer {KEY}',
         'Content-Type':'application/json',
         'HTTP-Referer':'https://educationupdatehub.in',
         'X-Title':'Education Update Hub'
     }
-    # Keep responses compact. A shorter answer reduces truncation and free-tier
-    # token usage while still carrying the complete article fields.
-    base={
-        'model':MODEL,
+    compact = (
+        '\nCOMPACT OUTPUT: Return a concise complete JSON under 3500 tokens. '
+        'summary: 2 Hindi sentences; intro: 2 Hindi sentences; exactly 4 short key_points; '
+        'exactly 3 short FAQ objects. how_to and important_notes: brief. '
+        'Do not include markdown or reasoning. Return the JSON object only.'
+        if retry else ''
+    )
+    payload={
+        'model':model,
         'messages':[
-            {'role':'system','content':'Return ONLY one valid compact JSON object. No markdown, no explanation, no extra text.'},
-            {'role':'user','content':prompt + ('\nIMPORTANT: Keep every field concise so the JSON is complete and valid.' if retry else '')}
+            {'role':'system','content':'You are a concise Hindi government-recruitment editor. Output only a complete valid JSON object. Do not reveal reasoning.'},
+            {'role':'user','content':prompt + compact}
         ],
         'temperature':0,
-        'max_tokens':4200
+        'max_tokens':6000 if retry else 5000
     }
-    payload=dict(base)
-    payload['response_format']={'type':'json_object'}
-    r=requests.post(API,headers=headers,json=payload,timeout=45)
+    # Structured-output support differs between free providers. Try it first,
+    # then retry the same model without response_format on an explicit 400.
+    structured=dict(payload)
+    structured['response_format']={'type':'json_object'}
+    r=requests.post(API,headers=headers,json=structured,timeout=75)
     if r.status_code==429:
         raise RuntimeError('OPENROUTER_RATE_LIMIT')
     if r.status_code==400:
         try:
-            err=r.json()
-            msg=str(err.get('error',{}).get('message','')).lower()
+            err=r.json(); msg=str(err.get('error',{}).get('message','')).lower()
         except Exception:
             msg=''
-        if 'response_format' in msg or 'json' in msg or 'unsupported' in msg:
-            r=requests.post(API,headers=headers,json=base,timeout=45)
+        if any(x in msg for x in ('response_format','json_object','structured output','unsupported')):
+            r=requests.post(API,headers=headers,json=payload,timeout=75)
             if r.status_code==429:
                 raise RuntimeError('OPENROUTER_RATE_LIMIT')
-    r.raise_for_status()
+    if not r.ok:
+        try: detail=str(r.json().get('error',{}).get('message',''))[:350]
+        except Exception: detail=(r.text or '')[:350]
+        raise RuntimeError(f'OPENROUTER_HTTP_{r.status_code}: {detail}')
     data=r.json()
-    msg=((data.get('choices') or [{}])[0].get('message') or {})
+    choice=(data.get('choices') or [{}])[0]
+    msg=choice.get('message') or {}
     content=msg.get('content')
     if isinstance(content,list):
         content=''.join(str(x.get('text','')) for x in content if isinstance(x,dict))
-    parsed = parse_json(content)
+    finish=choice.get('finish_reason','unknown')
+    parsed=parse_json(content)
     if not parsed:
-        finish = (data.get('choices') or [{}])[0].get('finish_reason', 'unknown')
-        log.warning('AI_INVALID_JSON_RESPONSE | chars=%d | finish_reason=%s | model=%s',
-                    len(str(content or '')), finish, MODEL)
+        # Some reasoning models put their internal trace in `reasoning` and
+        # leave content empty. Never treat that as a generated article.
+        log.warning('AI_INVALID_JSON_RESPONSE | chars=%d | finish_reason=%s | model=%s | has_reasoning=%s',
+                    len(str(content or '')), finish, model, bool(msg.get('reasoning')))
+        if finish=='length' or not content:
+            raise RuntimeError('AI_TRUNCATED_JSON')
+        raise RuntimeError('AI_INVALID_JSON')
+    parsed['_euh_model']=model
     return parsed
 
 
@@ -349,15 +373,36 @@ SOURCE:
 Return ONLY one valid JSON object with keys: title,summary,category,post_type,department,vacancy,qualification,salary,age_limit,application_fee,selection_process,exam_date,application_start_date,last_date,notification_date,intro,key_points,how_to,important_notes,faq. FAQ is an array of objects with question and answer.'''
     ai={}
     last_reason='AI_INVALID_JSON'
-    # At most two AI requests per candidate. The previous three-attempt loop
-    # consumed free-tier quota too quickly.
-    for attempt in range(2):
-        ai=call(prompt, retry=(attempt==1))
+    # Two requests maximum per candidate: configured primary model, then one
+    # explicitly configured free fallback. This keeps daily free-tier usage bounded.
+    fallback_raw=os.getenv('OPENROUTER_FALLBACK_MODELS',
+        'google/gemma-4-31b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free')
+    models=[]
+    for item in [MODEL] + [x.strip() for x in fallback_raw.split(',') if x.strip()]:
+        if item and item not in models: models.append(item)
+    models=models[:2]
+    for attempt, selected_model in enumerate(models):
+        try:
+            ai=call(prompt, retry=(attempt==1), model=selected_model)
+        except RuntimeError as exc:
+            if str(exc)=='OPENROUTER_RATE_LIMIT':
+                raise
+            last_reason=str(exc).split(':',1)[0]
+            log.warning('AI_MODEL_ATTEMPT_FAILED | title=%s | model=%s | reason=%s', clean(job.get('title')), selected_model, last_reason)
+            ai={}
         if ai and quality_ok(ai, forced_type=forced): break
-        if ai: last_reason='AI_QUALITY_REJECTED'
+        if ai:
+            last_reason='AI_QUALITY_REJECTED'
+            log.warning('AI_QUALITY_REJECTED | title=%s | summary=%d | intro=%d | body=%d | key_points=%d | faq=%d | model=%s',
+                clean(job.get('title')), len(clean(ai.get('summary'))), len(clean(ai.get('intro'))),
+                len(' '.join(clean(ai.get(k)) for k in ('summary','intro','how_to','important_notes'))),
+                len(ai.get('key_points') or []) if isinstance(ai.get('key_points'),list) else 0,
+                len(ai.get('faq') or []) if isinstance(ai.get('faq'),list) else 0,
+                ai.get('_euh_model',selected_model))
         if attempt==0: time.sleep(.5)
     if not ai: raise RuntimeError(last_reason)
     if not quality_ok(ai, forced_type=forced): raise RuntimeError('AI_QUALITY_REJECTED')
+    actual_model=ai.pop('_euh_model',MODEL)
     out=dict(job); typ,cat=classify(ai.get('title') or job.get('title'))
     if forced in {'notice','interview','admit-card','result','answer-key','syllabus','scholarship','entrance'}:
         typ,cat=forced,forced_cat
@@ -378,5 +423,5 @@ Return ONLY one valid JSON object with keys: title,summary,category,post_type,de
         if isinstance(ai.get(k),list): out[k]=ai[k]
     for k in ('vacancy','qualification','salary','age_limit','application_fee','selection_process','exam_date','application_start_date','last_date','notification_date'):
         if not real(out.get(k)): out[k]=''
-    out['url']=clean(job.get('url')); out['apply_link']=clean(job.get('apply_link')); out['notification_pdf']=clean(job.get('notification_pdf')); out['official_website']=clean(job.get('official_website')) or out['url']; out['ai_generated']=True; out['ai_model']=MODEL
+    out['url']=clean(job.get('url')); out['apply_link']=clean(job.get('apply_link')); out['notification_pdf']=clean(job.get('notification_pdf')); out['official_website']=clean(job.get('official_website')) or out['url']; out['ai_generated']=True; out['ai_model']=actual_model
     return out

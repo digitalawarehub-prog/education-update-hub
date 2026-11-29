@@ -32,6 +32,15 @@ def pdate(v):
   (r'^(\d{2})/(\d{2})/(20\d{2})$', lambda m:(int(m.group(3)),int(m.group(2)),int(m.group(1)))),
   (r'^(20\d{2})-(\d{2})-(\d{2})', lambda m:(int(m.group(1)),int(m.group(2)),int(m.group(3)))),
  )
+ # Detect MM-DD-YYYY before the day-first patterns when the second value
+ # cannot be a month (e.g. 08-23-2026 means 23-08-2026).
+ m=re.fullmatch(r'(\d{1,2})[-/](\d{1,2})[-/](20\d{2})',s)
+ if m:
+  a,b,y=map(int,m.groups())
+  if b>12 and a<=12:
+   try:return date(y,a,b)
+   except ValueError:
+    log.warning('Ignoring invalid date value: %r',v); return None
  for pat,parts in patterns:
   m=re.search(pat,s)
   if m:
@@ -48,7 +57,19 @@ def deadline(j):
   if d:return d
  return None
 def status(j):
- d=deadline(j); return ('Application Closed',True) if d and d<date.today() else ('Active',False)
+ today=date.today(); d=deadline(j)
+ if d and d<today:return 'Application Closed',True
+ # AI recruitment pages without a deadline must not remain active forever.
+ if j.get('ai_generated') or j.get('ai_model'):
+  if d is None:
+   for field in ('site_published_at','notification_date','publish_date','published_date','date'):
+    old=pdate(j.get(field))
+    if old:
+     if old < today.replace(day=1):
+      age=(today-old).days
+      if age>120:return 'Application Closed',True
+     break
+ return 'Active',False
 
 # Only genuine fresh opportunities should be sent to the AI editor.
 def ai_candidate(j):
@@ -185,8 +206,8 @@ def main():
    if j.get('last_date'): score+=2
    if j.get('vacancy'): score+=1
    return -score
-  new=sorted(new,key=rank_candidate)[:max(12,MAX_AI*3)]
-  log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | Target=%d',len(old),len(archive),len(fresh),len(new),MAX_AI)
+  new=sorted(new,key=rank_candidate)[:max(8,MAX_AI*2)]
+  log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | MaxAttempts=%d | Target=%d',len(old),len(archive),len(fresh),len(new),len(new)*2,MAX_AI)
   if len(new)<MAX_AI:
    log.warning('AI_TARGET_LIMITED | Only %d genuinely new eligible source(s) found; will not recycle old posts',len(new))
   from ai_editor import enrich
