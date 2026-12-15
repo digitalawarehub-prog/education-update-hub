@@ -4,7 +4,7 @@ import json, logging, os, re, time, requests, io, ast
 from bs4 import BeautifulSoup
 log=logging.getLogger('EUH_AI')
 API='https://openrouter.ai/api/v1/chat/completions'
-MODEL=os.getenv('OPENROUTER_MODEL','openrouter/free')
+MODEL=os.getenv('OPENROUTER_MODEL','meta/muse-ember-1.1:free')
 KEY=os.getenv('OPENROUTER_API_KEY','').strip()
 BAD={'','not mentioned','not available','check notification','check official notification','as per rules','उपलब्ध नहीं','आधिकारिक अधिसूचना देखें','n/a','na','none','null','.'}
 MONTH={'jan':1,'january':1,'feb':2,'february':2,'mar':3,'march':3,'apr':4,'april':4,'may':5,'jun':6,'june':6,'jul':7,'july':7,'aug':8,'august':8,'sep':9,'sept':9,'september':9,'oct':10,'october':10,'nov':11,'november':11,'dec':12,'december':12}
@@ -241,7 +241,11 @@ def call(prompt, retry=False, model=None):
     structured['response_format']={'type':'json_object'}
     r=requests.post(API,headers=headers,json=structured,timeout=75)
     if r.status_code==429:
-        raise RuntimeError('OPENROUTER_RATE_LIMIT')
+        try:
+            detail=str(r.json().get('error',{}).get('message',''))[:300]
+        except Exception:
+            detail=(r.text or '')[:300]
+        raise RuntimeError(f'OPENROUTER_RATE_LIMIT: {detail or "HTTP 429"}')
     if r.status_code==400:
         try:
             err=r.json(); msg=str(err.get('error',{}).get('message','')).lower()
@@ -250,7 +254,11 @@ def call(prompt, retry=False, model=None):
         if any(x in msg for x in ('response_format','json_object','structured output','unsupported')):
             r=requests.post(API,headers=headers,json=payload,timeout=75)
             if r.status_code==429:
-                raise RuntimeError('OPENROUTER_RATE_LIMIT')
+                try:
+                    detail=str(r.json().get('error',{}).get('message',''))[:300]
+                except Exception:
+                    detail=(r.text or '')[:300]
+                raise RuntimeError(f'OPENROUTER_RATE_LIMIT: {detail or "HTTP 429"}')
     if not r.ok:
         try: detail=str(r.json().get('error',{}).get('message',''))[:350]
         except Exception: detail=(r.text or '')[:350]
@@ -376,7 +384,7 @@ Return ONLY one valid JSON object with keys: title,summary,category,post_type,de
     # Two requests maximum per candidate: configured primary model, then one
     # explicitly configured free fallback. This keeps daily free-tier usage bounded.
     fallback_raw=os.getenv('OPENROUTER_FALLBACK_MODELS',
-        'google/gemma-4-31b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free')
+        'nvidia/nemotron-3-ultra-550b-a55b:free')
     models=[]
     for item in [MODEL] + [x.strip() for x in fallback_raw.split(',') if x.strip()]:
         if item and item not in models: models.append(item)
@@ -385,10 +393,25 @@ Return ONLY one valid JSON object with keys: title,summary,category,post_type,de
         try:
             ai=call(prompt, retry=(attempt==1), model=selected_model)
         except RuntimeError as exc:
-            if str(exc)=='OPENROUTER_RATE_LIMIT':
-                raise
-            last_reason=str(exc).split(':',1)[0]
-            log.warning('AI_MODEL_ATTEMPT_FAILED | title=%s | model=%s | reason=%s', clean(job.get('title')), selected_model, last_reason)
+            reason=str(exc)
+            if reason.startswith('OPENROUTER_RATE_LIMIT'):
+                detail=reason.partition(':')[2].strip().casefold()
+                daily_limit_markers=('free-models-per-day','requests per day','daily limit',
+                                     'daily quota','50 requests','quota exceeded','free usage limit')
+                if any(marker in detail for marker in daily_limit_markers):
+                    raise RuntimeError('OPENROUTER_DAILY_LIMIT: '+reason)
+                # A provider/model-specific throttle may affect only one endpoint.
+                # Try the one configured fallback once; never loop or hammer the API.
+                if attempt >= len(models)-1:
+                    raise
+                last_reason='OPENROUTER_MODEL_RATE_LIMIT'
+                log.warning('AI_MODEL_RATE_LIMIT | title=%s | model=%s | trying one fallback',
+                            clean(job.get('title')), selected_model)
+                ai={}
+                continue
+            last_reason=reason.split(':',1)[0]
+            log.warning('AI_MODEL_ATTEMPT_FAILED | title=%s | model=%s | reason=%s',
+                        clean(job.get('title')), selected_model, last_reason)
             ai={}
         if ai and quality_ok(ai, forced_type=forced): break
         if ai:

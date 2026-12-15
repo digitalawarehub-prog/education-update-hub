@@ -206,7 +206,7 @@ def main():
    if j.get('last_date'): score+=2
    if j.get('vacancy'): score+=1
    return -score
-  new=sorted(new,key=rank_candidate)[:max(8,MAX_AI*2)]
+  new=sorted(new,key=rank_candidate)[:max(1,MAX_AI)]
   log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | MaxAttempts=%d | Target=%d',len(old),len(archive),len(fresh),len(new),len(new)*2,MAX_AI)
   if len(new)<MAX_AI:
    log.warning('AI_TARGET_LIMITED | Only %d genuinely new eligible source(s) found; will not recycle old posts',len(new))
@@ -217,7 +217,7 @@ def main():
    try:
     j=enrich(dict(raw_job)); j['ai_generated']=True; j['site_published_at']=datetime.now().strftime('%Y-%m-%d'); j['status'],j['is_expired']=status(j); made.append(j); log.info('AI OK | %s | %s',j.get('title'),j.get('category'))
    except RuntimeError as e:
-    if str(e)=='OPENROUTER_RATE_LIMIT':log.error('OpenRouter 429 -> STOP AI');break
+    if str(e).startswith(('OPENROUTER_RATE_LIMIT','OPENROUTER_DAILY_LIMIT')):log.error('OpenRouter limit -> STOP AI safely: %s',e);break
     log.warning('AI skipped: %s | %s',raw_job.get('title'),e)
    except Exception:log.exception('AI failed: %s',raw_job.get('title'))
   if not made and not old:return
