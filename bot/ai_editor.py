@@ -233,7 +233,7 @@ def call(prompt, retry=False, model=None):
             {'role':'user','content':prompt + compact}
         ],
         'temperature':0,
-        'max_tokens':6000 if retry else 5000
+        'max_tokens':8000 if retry else 7000
     }
     # Structured-output support differs between free providers. Try it first,
     # then retry the same model without response_format on an explicit 400.
@@ -317,35 +317,59 @@ def sanitize_salary(v):
             return ''
     return s
 
-def quality_ok(ai, forced_type='recruitment'):
-    title=clean(ai.get('title')); summary=clean(ai.get('summary')); intro=clean(ai.get('intro'))
+def quality_rejection_reason(ai, forced_type='recruitment'):
+    """Return a diagnostic reason instead of silently rejecting usable content."""
+    if not isinstance(ai, dict):
+        return 'AI_OUTPUT_NOT_OBJECT'
+    title=clean(ai.get('title'))
+    summary=clean(ai.get('summary'))
+    intro=clean(ai.get('intro'))
     body=' '.join(clean(ai.get(k)) for k in ('summary','intro','how_to','important_notes'))
-    combined=(title+' '+summary+' '+body).casefold()
+    combined=title.casefold()
+
+    # Match whole words / complete phrases. A plain substring check for
+    # "result" can reject unrelated words and is too aggressive.
     blocked=(
-        'admit card','admit-card','hall ticket','call letter','answer key','answer-key',
-        'result','results','merit list','selected candidates','selected candidate',
-        'qualified candidates','shortlisted candidates','waiting list','previous year',
-        'question paper','exam schedule','examination schedule','corrigendum',
-        'date extension','extension of last date','extension of date','re-schedule',
-        'reschedule','individual score','vice chancellor','vice-chancellor',
-        'second term','re-appointed','reappointed','कुलपति','पुनः नियुक्त',
-        'कार्यकाल','प्रवेश पत्र','कॉल लेटर','चयनित उम्मीदवार','प्रतीक्षा सूची',
-        'उत्तर कुंजी','परिणाम','संशोधित तिथि'
+        r'\badmit[- ]card\b', r'\bhall ticket\b', r'\bcall letter\b',
+        r'\banswer[- ]key\b', r'\bresults?\b', r'\bmerit list\b',
+        r'\bselected candidates?\b', r'\bqualified candidates?\b',
+        r'\bshortlisted candidates?\b', r'\bwaiting list\b',
+        r'\bprevious[- ]year\b', r'\bquestion papers?\b',
+        r'\bexam(?:ination)? schedule\b', r'\bcorrigendum\b',
+        r'\bdate extension\b', r'\bextension of (?:the )?last date\b',
+        r'\bre[- ]?schedule\b', r'\bindividual score\b',
+        r'\bvice[- ]?chancellor\b', r'\bsecond term\b',
+        r'\bre[- ]?appointed\b', r'\bselection list\b',
+        r'चयनित उम्मीदवार', r'प्रतीक्षा सूची', r'उत्तर कुंजी',
+        r'प्रवेश पत्र', r'कुलपति', r'पुनः नियुक्त', r'संशोधित तिथि'
     )
-    if len(title)<20 or len(summary)<120 or len(intro)<100: return False
-    if hindi_score(body)<0.38: return False
-    if len(ai.get('key_points') or [])<4: return False
-    if not isinstance(ai.get('faq'),list) or len(ai.get('faq'))<3: return False
-    if re.search(r'\b(?:Government|Candidates|Important Dates|Apply Online|Job Details)\b', summary, re.I): return False
-    if any(x in combined for x in blocked): return False
-    if forced_type=='recruitment' and ai.get('salary') and not sanitize_salary(ai.get('salary')):
-        return False
-    # A recruitment candidate must remain a recruitment article after editing.
+    if len(title)<20: return 'TITLE_TOO_SHORT'
+    if len(summary)<120: return 'SUMMARY_TOO_SHORT'
+    if len(intro)<100: return 'INTRO_TOO_SHORT'
+    for pattern in blocked:
+        if re.search(pattern, combined, re.I):
+            return 'NON_RECRUITMENT_NOTICE:' + pattern
+    ratio=hindi_score(body)
+    if ratio < 0.22:
+        return f'HINDI_CONTENT_LOW:{ratio:.2f}'
+    if not isinstance(ai.get('key_points'),list) or len(ai.get('key_points') or [])<4:
+        return 'KEY_POINTS_MISSING'
+    if not isinstance(ai.get('faq'),list) or len(ai.get('faq') or [])<3:
+        return 'FAQ_MISSING'
+    # A bad/ambiguous salary value must be discarded, not used to reject the
+    # entire recruitment article. Salary is optional unless the source states it.
+    salary=clean(ai.get('salary'))
+    if salary and not sanitize_salary(salary):
+        ai['salary']=''
     if forced_type=='recruitment':
         p=clean(ai.get('post_type') or ai.get('category')).casefold()
         if p and not any(x in p for x in ('recruitment','भर्ती','vacancy','रिक्ति')):
-            return False
-    return True
+            return 'AI_CHANGED_POST_TYPE'
+    return ''
+
+
+def quality_ok(ai, forced_type='recruitment'):
+    return not quality_rejection_reason(ai, forced_type=forced_type)
 
 
 def enrich(job):
@@ -371,6 +395,8 @@ def enrich(job):
 7) Recruitment तभी चुनें जब स्रोत वास्तव में vacancy/application/engagement के लिए आवेदन आमंत्रित करता हो। केवल किसी व्यक्ति की नियुक्ति, पुनर्नियुक्ति, पदस्थापना, कुलपति/अधिकारी की नियुक्ति या कार्यकाल बढ़ाने की खबर recruitment नहीं है।
 8) Dates DD-MM-YYYY में रखें। URLs को न बदलें।
 9) summary कम से कम 120 अक्षरों की, intro कम से कम 100 अक्षरों का, कम से कम 4 key_points, कम से कम 3 FAQ दें। Filler न लिखें।
+10) summary, intro, how_to और important_notes सरल हिंदी में लिखें। पदों/संस्था के आधिकारिक नाम और तकनीकी शब्द ही English में रखें। English headings जैसे Important Dates/Job Details न लिखें।
+11) उत्तर छोटा लेकिन पूरा रखें। स्रोत में न मिले तथ्य जोड़ने के बजाय खाली रखें।
 
 Existing title: {clean(job.get('title'))}
 URL: {clean(job.get('url'))}
@@ -413,12 +439,15 @@ Return ONLY one valid JSON object with keys: title,summary,category,post_type,de
             log.warning('AI_MODEL_ATTEMPT_FAILED | title=%s | model=%s | reason=%s',
                         clean(job.get('title')), selected_model, last_reason)
             ai={}
-        if ai and quality_ok(ai, forced_type=forced): break
+        reject_reason=quality_rejection_reason(ai, forced_type=forced) if ai else ''
+        if ai and not reject_reason: break
         if ai:
             last_reason='AI_QUALITY_REJECTED'
-            log.warning('AI_QUALITY_REJECTED | title=%s | summary=%d | intro=%d | body=%d | key_points=%d | faq=%d | model=%s',
-                clean(job.get('title')), len(clean(ai.get('summary'))), len(clean(ai.get('intro'))),
-                len(' '.join(clean(ai.get(k)) for k in ('summary','intro','how_to','important_notes'))),
+            _body=' '.join(clean(ai.get(k)) for k in ('summary','intro','how_to','important_notes'))
+            log.warning('AI_QUALITY_REJECTED | title=%s | reason=%s | summary=%d | intro=%d | body=%d | hindi=%.2f | key_points=%d | faq=%d | model=%s',
+                clean(job.get('title')), reject_reason,
+                len(clean(ai.get('summary'))), len(clean(ai.get('intro'))), len(_body),
+                hindi_score(_body),
                 len(ai.get('key_points') or []) if isinstance(ai.get('key_points'),list) else 0,
                 len(ai.get('faq') or []) if isinstance(ai.get('faq'),list) else 0,
                 ai.get('_euh_model',selected_model))

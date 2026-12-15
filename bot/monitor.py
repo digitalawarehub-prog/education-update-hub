@@ -75,33 +75,59 @@ def status(j):
 def ai_candidate(j):
  t=str(j.get('title') or '').strip().casefold()
  if not t or len(t)<12: return False
+
+ # These are updates about an existing examination/recruitment, not fresh
+ # applications. Exclude them before spending any OpenRouter calls.
  blocked=(
-  'result','results','answer key','answer-key','admit card','admit-card','hall ticket','score card','scorecard',
-  'merit list','selected candidates','selected candidate','qualified candidates','qualified candidate',
-  'previous year','previous years','question paper','question papers','exam schedule','examination schedule',
-  'exam date','examination date','interview schedule','corrigendum','extension of last date','extension of date',
-  'revised schedule','date extended','provisional answer','syllabus','shortlisted candidates','shortlisted candidate',
-  'final answer key','waiting list','cut off','cut-off','score list','individual score','call letter','main examination call letter','preliminary examination call letter',
-  'provisionally selected','provisionally shortlisted','no candidate shortlisted','list of candidates','candidate shortlisted',
-  'selected in second wait list','second wait list','backlog vacancies (preliminary examination',
-  'vice chancellor','vice-chancellor','kulapati','re-appointed','reappointed','second term','कार्यकाल','कुलपति','पुनः नियुक्त','नियुक्त किया गया','appointment announced'
+  'result','results','answer key','answer-key','admit card','admit-card',
+  'hall ticket','score card','scorecard','merit list','selected candidates',
+  'selected candidate','qualified candidates','qualified candidate',
+  'previous year','previous years','question paper','question papers',
+  'exam schedule','examination schedule','exam date','examination date',
+  'interview schedule','corrigendum','extension of last date',
+  'extension of date','revised schedule','date extended','provisional answer',
+  'syllabus','shortlisted candidates','shortlisted candidate','final answer key',
+  'waiting list','cut off','cut-off','score list','individual score',
+  'call letter','main examination call letter','preliminary examination call letter',
+  'provisionally selected','provisionally shortlisted','no candidate shortlisted',
+  'list of candidates','candidate shortlisted','selected in second wait list',
+  'second wait list','backlog vacancies (preliminary examination',
+  'vice chancellor','vice-chancellor','kulapati','re-appointed','reappointed',
+  'second term','कार्यकाल','कुलपति','पुनः नियुक्त','नियुक्त किया गया',
+  'appointment announced','information handout','exam handout',
+  'phase ii handout','phase 2 handout','information bulletin'
  )
  if any(x in t for x in blocked): return False
- if any(x in t for x in ('press release','press-release','gazette','act,','act ','rti officer','rti officers','faq','previous years','notice to the candidates','marks of the candidates','eligible and ineligible candidates','refund of fee','refund of fees','stands cancelled','cancellation of','preference selection')): return False
- # Appointment/reappointment news is not recruitment unless the title also
- # clearly contains an application/vacancy signal.
- if any(x in t for x in ('appointment of','re-appointed','reappointed','vice chancellor','vice-chancellor','second term','कुलपति','पुनः नियुक्त','नियुक्त किया गया')) and not any(x in t for x in ('recruitment','vacancy','apply online','applications are invited','application invited','भर्ती','रिक्ति','आवेदन आमंत्रित')):
-  return False
+ if any(x in t for x in (
+  'press release','press-release','gazette','act,','act ','rti officer',
+  'rti officers','faq','notice to the candidates','marks of the candidates',
+  'eligible and ineligible candidates','refund of fee','refund of fees',
+  'stands cancelled','cancellation of','preference selection'
+ )): return False
+
  years=[int(y) for y in re.findall(r'\b(20\d{2})\b',t)]
  if years and max(years) < date.today().year: return False
- # Genuine application/engagement language is required for recruitment-style posts.
- good=(
-  'recruitment','vacancy','vacancies','applications are invited','application invited','apply online',
-  'online application','engagement of','appointment of','walk-in','walk in','भर्ती','रिक्ति','आवेदन आमंत्रित',
-  'ऑनलाइन आवेदन','नियुक्ति','संविदा','guest lecturer','contractual'
+
+ # Require a clear application signal. "Recruitment of" or "engagement of"
+ # alone also appears in result/selection-list headings and handouts.
+ direct_signals=(
+  'applications are invited','application invited','apply online',
+  'online application','registration from','registration starts',
+  'walk-in','walk in','भर्ती','रिक्ति','आवेदन आमंत्रित',
+  'ऑनलाइन आवेदन','सीधी भर्ती'
  )
- if not any(x in t for x in good): return False
- return True
+ if any(x in t for x in direct_signals):
+  return True
+
+ # A title saying recruitment/engagement is accepted only when the scraped
+ # record also contains verifiable application details or an official notice.
+ has_recruitment_word=any(x in t for x in ('recruitment','vacancy','vacancies','engagement of','अप्रेंटिस'))
+ if not has_recruitment_word:
+  return False
+ has_application_evidence=any(
+  j.get(k) for k in ('last_date','application_start_date','vacancy','apply_link','notification_pdf')
+ )
+ return bool(has_application_evidence)
 
 # -------------------- AdSense / Public Quality Gate --------------------
 # Keep low-value notification shells out of public pages. These records may
