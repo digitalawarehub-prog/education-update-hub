@@ -221,19 +221,26 @@ def main():
    if k and k not in known_keys and k not in seen:
     seen.add(k); new.append(j)
    if len(new)>=CANDIDATES: break
-  # Prefer explicit application/registration/recruitment titles. This keeps
-  # low-value notices out of the first AI attempts and reduces quota usage.
+  # Rank a larger candidate pool instead of taking only the first five.
+  # The previous code selected exactly five sources; if those five failed
+  # extraction/quality checks, the whole daily run ended with NewAI=0.
   def rank_candidate(j):
    t=str(j.get('title') or '').casefold()
    score=0
    for x in ('applications are invited','apply online','online application','registration from','recruitment of','recruitment –','recruitment -','भर्ती','आवेदन आमंत्रित'):
     if x in t: score+=4
-   if j.get('notification_pdf'): score+=2
-   if j.get('last_date'): score+=2
+   if j.get('notification_pdf') or j.get('official_notification_pdf') or j.get('pdf_url'): score+=3
+   if j.get('last_date') or j.get('application_start_date'): score+=2
    if j.get('vacancy'): score+=1
-   return -score
-  new=sorted(new,key=rank_candidate)[:max(1,MAX_AI)]
-  log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | MaxAttempts=%d | Target=%d',len(old),len(archive),len(fresh),len(new),len(new)*2,MAX_AI)
+   # Prefer sources that already carry useful text; source_text() can still
+   # fetch the official page/PDF when this field is short.
+   source_len=max(len(str(j.get(k) or '')) for k in
+                  ('content','description','notification_text','notification_text_clean'))
+   score += min(source_len,5000)/500
+   return (-score, -source_len, str(j.get('title') or '').casefold())
+
+  new=sorted(new,key=rank_candidate)[:max(10,MAX_AI*3)]
+  log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | MaxAttempts=%d | Target=%d',len(old),len(archive),len(fresh),len(new),min(len(new),10),MAX_AI)
   if len(new)<MAX_AI:
    log.warning('AI_TARGET_LIMITED | Only %d genuinely new eligible source(s) found; will not recycle old posts',len(new))
   from ai_editor import enrich
@@ -267,6 +274,6 @@ def main():
   from archive_generator import build_archive; build_archive(visible_archive)
   try:update_sitemap(all_public)
   except TypeError:update_sitemap()
-  log.info('DONE | Live=%d Archived=%d NewAI=%d Target=%d',len(still),len(archive),len(made),MAX_AI)
+  log.info('DONE | Live=%d Archived=%d NewAI=%d Target=%d CandidateAttempts=%d',len(still),len(archive),len(made),MAX_AI,candidate_attempts)
  except Exception:log.exception('Fatal Error');sys.exit(1)
 if __name__=='__main__':main()

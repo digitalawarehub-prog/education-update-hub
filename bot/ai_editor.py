@@ -361,10 +361,8 @@ def quality_rejection_reason(ai, forced_type='recruitment'):
     salary=clean(ai.get('salary'))
     if salary and not sanitize_salary(salary):
         ai['salary']=''
-    if forced_type=='recruitment':
-        p=clean(ai.get('post_type') or ai.get('category')).casefold()
-        if p and not any(x in p for x in ('recruitment','भर्ती','vacancy','रिक्ति')):
-            return 'AI_CHANGED_POST_TYPE'
+    # Recruitment/non-recruitment classification is derived from the source
+    # title before prompting, not from model-generated category metadata.
     return ''
 
 
@@ -418,6 +416,23 @@ Return ONLY one valid JSON object with keys: title,summary,category,post_type,de
     for attempt, selected_model in enumerate(models):
         try:
             ai=call(prompt, retry=(attempt==1), model=selected_model)
+            # The source title is the authoritative signal for the post type.
+            # Models sometimes label an actual open recruitment as "Notice"
+            # or add result/selection wording to a generated title. Do not let
+            # that metadata mistake discard a genuine application notice.
+            if ai and forced == 'recruitment':
+                generated_title=clean(ai.get('title'))
+                bad_title_terms=(
+                    'selected candidates','selection list','qualified candidates',
+                    'shortlisted candidates','answer key','admit card','hall ticket',
+                    'result of','merit list','चयनित उम्मीदवार','चयन सूची','परिणाम',
+                    'उत्तर कुंजी','प्रवेश पत्र'
+                )
+                if (not generated_title or
+                    any(term in generated_title.casefold() for term in bad_title_terms)):
+                    ai['title']=clean(job.get('title'))
+                ai['post_type']='recruitment'
+                ai['category']='Recruitment'
         except RuntimeError as exc:
             reason=str(exc)
             if reason.startswith('OPENROUTER_RATE_LIMIT'):

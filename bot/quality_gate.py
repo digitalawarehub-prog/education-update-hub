@@ -28,7 +28,7 @@ PLACEHOLDERS = {
 }
 
 def _clean(value):
-    return re.sub(r"\\s+", " ", str(value or "")).strip()
+    return re.sub(r"\s+", " ", str(value or "")).strip()
 
 def _real(value):
     return _clean(value).casefold() not in PLACEHOLDERS
