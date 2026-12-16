@@ -240,13 +240,17 @@ def main():
    return (-score, -source_len, str(j.get('title') or '').casefold())
 
   new=sorted(new,key=rank_candidate)[:max(10,MAX_AI*3)]
-  log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | MaxAttempts=%d | Target=%d',len(old),len(archive),len(fresh),len(new),min(len(new),10),MAX_AI)
+  max_candidate_attempts=min(len(new), max(10, MAX_AI*3))
+  log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | MaxAttempts=%d | Target=%d',len(old),len(archive),len(fresh),len(new),max_candidate_attempts,MAX_AI)
   if len(new)<MAX_AI:
    log.warning('AI_TARGET_LIMITED | Only %d genuinely new eligible source(s) found; will not recycle old posts',len(new))
   from ai_editor import enrich
   made=[]
+  candidate_attempts=0
   for raw_job in new:
    if len(made)>=MAX_AI:break
+   if candidate_attempts>=max_candidate_attempts:break
+   candidate_attempts += 1
    try:
     j=enrich(dict(raw_job)); j['ai_generated']=True; j['site_published_at']=datetime.now().strftime('%Y-%m-%d'); j['status'],j['is_expired']=status(j); made.append(j); log.info('AI OK | %s | %s',j.get('title'),j.get('category'))
    except RuntimeError as e:
