@@ -1181,5 +1181,94 @@
     "site_published_at": "2026-12-19",
     "status": "Active",
     "is_expired": false
+  },
+  {
+    "title": "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026)",
+    "url": "https://sbi.bank.in/web/careers/current-openings",
+    "department": "State Bank of India",
+    "category": "Recruitment",
+    "post_type": "recruitment",
+    "vacancy": "",
+    "qualification": "",
+    "salary": "",
+    "age_limit": "",
+    "application_fee": "",
+    "selection_process": "Interview held during July 2026",
+    "exam_date": "",
+    "application_start_date": "",
+    "last_date": "30-12-2026",
+    "notification_pdf": "",
+    "apply_link": "https://ibpsreg.ibps.in/sbirajmoct26/",
+    "official_website": "https://sbi.bank.in/web/careers/current-openings",
+    "admit_card_url": "",
+    "result_url": "",
+    "answer_key_url": "",
+    "syllabus_url": "",
+    "description": "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026) ADVERTISEMENT NO: CRPD/SCO/2026-27/32 LAST DATE TO APPLY : 30-12-2026 DOWNLOAD ADVERTISEMENT( Hindi / (521 KB) English (864 KB) ) (NEW) APPLY ONLINE (Online Registration Extended till 30.12.2026) (NEW) BIODATA (NEW) Apply Now",
+    "image": "",
+    "thumbnail": "",
+    "featured_image": "",
+    "tags": [
+      "2026",
+      "30122026",
+      "banking",
+      "basis",
+      "cadre",
+      "extended",
+      "officer",
+      "online",
+      "recruitment",
+      "registration",
+      "regular",
+      "specialist",
+      "till"
+    ],
+    "priority": 0,
+    "advertisement_no": "CRPD/SCO/2026-27/32",
+    "is_valid_post": true,
+    "job_id": "6381d5da49339e01e96efb43b6192b40",
+    "year": "2026",
+    "publish_date": "",
+    "last_seen_at": "2026-12-22T10:57:09.166331",
+    "keywords": [
+      "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026)",
+      "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026) Recruitment",
+      "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026) Notification",
+      "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026) Apply Online",
+      "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026) Vacancy",
+      "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026) Jobs",
+      "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026) Last Date",
+      "RECRUITMENT OF SPECIALIST CADRE OFFICER ON REGULAR BASIS (Online Registration Extended till 30.12.2026) Official Notification"
+    ],
+    "scraped_at": "2026-12-22T10:57:09.349871",
+    "summary": "भारतीय स्टेट बैंक ने सर्कल बेस्ड ऑफिसर पदों के लिए विज्ञापन संख्या CRPD/CBO/2025-26/18 के तहत आयोजित साक्षात्कार के बाद अंतिम परिणाम 24 जुलाई 2026 को जारी किया है। चयनित उम्मीदवारों के रोल नंबर सूची में दिए गए हैं और यह परिणाम स्थानीय भाषा दक्षता परीक्षा पास करने पर अनंतिम है।",
+    "notification_date": "29-01-2026",
+    "intro": "भारतीय स्टेट बैंक के केंद्रीय भर्ती एवं पदोन्नति विभाग ने सर्कल बेस्ड ऑफिसर के पदों पर भर्ती के लिए अंतिम परिणाम घोषित कर दिया है। यह परिणाम जुलाई 2026 में हुए साक्षात्कार के आधार पर तैयार किया गया है।",
+    "how_to": "उम्मीदवार आधिकारिक वेबसाइट पर जाकर अपने रोल नंबर से परिणाम देख सकते हैं।",
+    "key_points": [
+      "विज्ञापन संख्या: CRPD/CBO/2025-26/18",
+      "साक्षात्कार जुलाई 2026 में आयोजित",
+      "अंतिम परिणाम 24.07.2026 को जारी",
+      "चयन अनंतिम है, स्थानीय भाषा दक्षता परीक्षा पास करना आवश्यक"
+    ],
+    "faq": [
+      {
+        "question": "अंतिम परिणाम कब जारी किया गया?",
+        "answer": "24 जुलाई 2026 को।"
+      },
+      {
+        "question": "चयन प्रक्रिया क्या थी?",
+        "answer": "जुलाई 2026 में साक्षात्कार के आधार पर चयन किया गया।"
+      },
+      {
+        "question": "क्या यह परिणाम अंतिम है?",
+        "answer": "नहीं, यह अनंतिम है और स्थानीय भाषा दक्षता परीक्षा पास करने पर निर्भर करता है।"
+      }
+    ],
+    "ai_generated": true,
+    "ai_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "site_published_at": "2026-12-22",
+    "status": "Active",
+    "is_expired": false
   }
 ]
