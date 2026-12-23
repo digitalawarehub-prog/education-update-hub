@@ -12927,5 +12927,88 @@
     "site_published_at": "2026-12-18",
     "status": "Application Closed",
     "is_expired": true
+  },
+  {
+    "title": "ICAR-NDRI, ERS कल्याणी में यंग प्रोफेशनल-II (YP-II) के लिए वॉक-इन इंटरव्यू भर्ती",
+    "url": "https://www.ndri.res.in/advertisement-engagement-young-professional-ii-yp-ii-icar-ndri-ers-kalyani",
+    "department": "ICAR-NDRI, Eastern Regional Station (ERS), Kalyani",
+    "category": "Recruitment",
+    "vacancy": "",
+    "qualification": "",
+    "salary": "",
+    "age_limit": "",
+    "application_fee": "",
+    "selection_process": "Walk-in interview",
+    "exam_date": "",
+    "last_date": "22-12-2026",
+    "notification_pdf": "",
+    "apply_link": "https://www.ndri.res.in/registration-offline-classes",
+    "official_website": "https://www.ndri.res.in/advertisement-engagement-young-professional-ii-yp-ii-icar-ndri-ers-kalyani",
+    "description": "",
+    "content": "",
+    "image": "",
+    "thumbnail": "",
+    "featured_image": "",
+    "tags": [
+      "advertisement",
+      "engagement",
+      "ers",
+      "for",
+      "icar",
+      "icarndri",
+      "kalyani",
+      "professionalii",
+      "recruitment",
+      "young",
+      "ypii"
+    ],
+    "priority": 0,
+    "post_type": "recruitment",
+    "is_valid_post": true,
+    "job_id": "c4b8aa895f23566150e98de9ce48e28c",
+    "year": "",
+    "publish_date": "",
+    "last_seen_at": "2026-12-23T11:06:53.536771",
+    "keywords": [
+      "Advertisement for Engagement of Young Professional-II (YP-II) at ICAR-NDRI, ERS, Kalyani.",
+      "Advertisement for Engagement of Young Professional-II (YP-II) at ICAR-NDRI, ERS, Kalyani. Recruitment",
+      "Advertisement for Engagement of Young Professional-II (YP-II) at ICAR-NDRI, ERS, Kalyani. Notification",
+      "Advertisement for Engagement of Young Professional-II (YP-II) at ICAR-NDRI, ERS, Kalyani. Apply Online",
+      "Advertisement for Engagement of Young Professional-II (YP-II) at ICAR-NDRI, ERS, Kalyani. Vacancy",
+      "Advertisement for Engagement of Young Professional-II (YP-II) at ICAR-NDRI, ERS, Kalyani. Jobs",
+      "Advertisement for Engagement of Young Professional-II (YP-II) at ICAR-NDRI, ERS, Kalyani. Last Date",
+      "Advertisement for Engagement of Young Professional-II (YP-II) at ICAR-NDRI, ERS, Kalyani. Official Notification"
+    ],
+    "scraped_at": "2026-12-23T11:06:53.662351",
+    "summary": "भारतीय कृषि अनुसंधान परिषद के राष्ट्रीय डेयरी अनुसंधान संस्थान, पूर्वी क्षेत्रीय केंद्र कल्याणी ने यंग प्रोफेशनल-II के पदों पर वॉक-इन इंटरव्यू के माध्यम से भर्ती की घोषणा की है। इच्छुक उम्मीदवार 22 दिसंबर 2026 तक निर्धारित प्रारूप में आवेदन कर सकते हैं।",
+    "notification_date": "07-12-2026",
+    "intro": "यह विज्ञापन ICAR-NDRI के कल्याणी केंद्र में यंग प्रोफेशनल-II के अस्थायी पदों के लिए जारी किया गया है। चयन प्रक्रिया में केवल वॉक-इन इंटरव्यू शामिल है और आवेदन की अंतिम तिथि 22 दिसंबर 2026 रखी गई है।",
+    "how_to": "PDF विज्ञापन डाउनलोड करें, आवश्यक दस्तावेज तैयार करें और 22 दिसंबर 2026 को वॉक-इन इंटरव्यू में उपस्थित हों।",
+    "key_points": [
+      "पद: यंग प्रोफेशनल-II (YP-II)",
+      "संस्थान: ICAR-NDRI, पूर्वी क्षेत्रीय केंद्र, कल्याणी",
+      "चयन: वॉक-इन इंटरव्यू",
+      "आवेदन की अंतिम तिथि: 22-12-2026"
+    ],
+    "faq": [
+      {
+        "question": "आवेदन कैसे करें?",
+        "answer": "निर्धारित PDF प्रारूप में आवेदन भरकर वॉक-इन इंटरव्यू में उपस्थित हों।"
+      },
+      {
+        "question": "क्या कोई आवेदन शुल्क है?",
+        "answer": "स्रोत में आवेदन शुल्क का उल्लेख नहीं है।"
+      },
+      {
+        "question": "चयन प्रक्रिया क्या है?",
+        "answer": "केवल वॉक-इन इंटरव्यू के आधार पर चयन किया जाएगा।"
+      }
+    ],
+    "application_start_date": "",
+    "ai_generated": true,
+    "ai_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "site_published_at": "2026-12-23",
+    "status": "Application Closed",
+    "is_expired": true
   }
 ]
