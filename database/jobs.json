@@ -1704,5 +1704,88 @@
     "site_published_at": "2026-12-23",
     "status": "Active",
     "is_expired": false
+  },
+  {
+    "title": "RCF Recruitment of Various Posts – ऑनलाइन आवेदन 19 दिसंबर 2026 से शुरू",
+    "url": "https://ibpsreg.ibps.in/rcflvapdec26",
+    "department": "IBPS",
+    "category": "Recruitment",
+    "post_type": "recruitment",
+    "vacancy": "",
+    "qualification": "",
+    "salary": "",
+    "age_limit": "",
+    "application_fee": "",
+    "selection_process": "",
+    "exam_date": "",
+    "application_start_date": "19-12-2026",
+    "last_date": "02-01-2027",
+    "notification_pdf": "",
+    "apply_link": "https://ibpsreg.ibps.in/rcflvapdec26/uploads/loadpdf.php?file=k7m5p+fQ15e6vdHf18rVzs7JnJt9sc/KYaao1bWrpok=&t=zLjIrOLC1Ni005njxc8=#toolbar=0&navpanes=0",
+    "official_website": "https://ibpsreg.ibps.in/rcflvapdec26/",
+    "admit_card_url": "",
+    "result_url": "",
+    "answer_key_url": "",
+    "syllabus_url": "",
+    "description": "Recruitment of Various Posts Important Events Dates Commencement of online registration of application 19/12/2026 08:00 AM Closure of registration of application 02/01/2027 05:00 PM Closure for editing application details 02/01/2027 05:00 PM Last date for printing your application 17/01/2027 05:00 PM Online Fee Payment 19/12/2026 08:00 AM to 02/01/2027 05:00 PM Online Application validation rules and design are based on the Notification requirement. Candidates are advised to read the notificatio",
+    "image": "",
+    "thumbnail": "",
+    "featured_image": "",
+    "tags": [
+      "19dec26",
+      "from",
+      "ibps",
+      "posts",
+      "rcf",
+      "recruitment",
+      "registration",
+      "various"
+    ],
+    "priority": 0,
+    "is_valid_post": true,
+    "job_id": "84898dab5240fbc4ae7dfa39df3c1f6d",
+    "year": "",
+    "publish_date": "",
+    "last_seen_at": "2026-12-23T17:52:13.720725",
+    "keywords": [
+      "RCF Recruitment of Various Posts Registration From 19-Dec-26",
+      "RCF Recruitment of Various Posts Registration From 19-Dec-26 Recruitment",
+      "RCF Recruitment of Various Posts Registration From 19-Dec-26 Notification",
+      "RCF Recruitment of Various Posts Registration From 19-Dec-26 Apply Online",
+      "RCF Recruitment of Various Posts Registration From 19-Dec-26 Vacancy",
+      "RCF Recruitment of Various Posts Registration From 19-Dec-26 Jobs",
+      "RCF Recruitment of Various Posts Registration From 19-Dec-26 Last Date",
+      "RCF Recruitment of Various Posts Registration From 19-Dec-26 Official Notification"
+    ],
+    "scraped_at": "2026-12-23T17:52:13.880427",
+    "summary": "रेल कोच फैक्टरी (RCF) ने विभिन्न पदों के लिए ऑनलाइन आवेदन की प्रक्रिया 19 दिसंबर 2026 से शुरू की है। आवेदन की अंतिम तिथि 2 जनवरी 2027 है और शुल्क भुगतान भी इसी अवधि में किया जा सकेगा।",
+    "intro": "इस भर्ती अधिसूचना में विभिन्न पदों के लिए ऑनलाइन पंजीकरण की तिथियाँ और आवश्यक दिशानिर्देश दिए गए हैं। उम्मीदवारों को सलाह दी जाती है कि वे अधिसूचना को ध्यान से पढ़ें और आवेदन से पहले सभी निर्देशों का पालन करें।",
+    "how_to": "1. आधिकारिक वेबसाइट पर जाएं। 2. नया पंजीकरण करें। 3. आवश्यक विवरण भरें। 4. ऑनलाइन शुल्क जमा करें। 5. आवेदन पत्र प्रिंट कर सुरक्षित रखें।",
+    "key_points": [
+      "ऑनलाइन पंजीकरण 19-12-2026 से शुरू",
+      "पंजीकरण की अंतिम तिथि 02-01-2027",
+      "आवेदन शुल्क का भुगतान 19-12-2026 से 02-01-2027 तक",
+      "आवेदन पत्र प्रिंट करने की अंतिम तिथि 17-01-2027"
+    ],
+    "faq": [
+      {
+        "question": "आवेदन कब से शुरू होगा?",
+        "answer": "19 दिसंबर 2026 से।"
+      },
+      {
+        "question": "आवेदन की अंतिम तिथि क्या है?",
+        "answer": "2 जनवरी 2027 तक।"
+      },
+      {
+        "question": "आवेदन शुल्क कैसे जमा करना है?",
+        "answer": "ऑनलाइन माध्यम से 19 दिसंबर 2026 से 2 जनवरी 2027 तक जमा कर सकते हैं।"
+      }
+    ],
+    "notification_date": "",
+    "ai_generated": true,
+    "ai_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "site_published_at": "2026-12-23",
+    "status": "Active",
+    "is_expired": false
   }
 ]
