@@ -1,0 +1,28 @@
+Education Update Hub – Replacement Files
+तैयार दिनांक: 28-12-2026
+
+इस ZIP में केवल बदली/नई आवश्यक फाइलें हैं। मूल वेबसाइट का पूरा ZIP अपलोड न करें।
+
+1) ZIP Extract करें।
+2) GitHub repository के root में मौजूद समान नाम वाली फाइलों को इन फाइलों से Replace करें:
+   about.html
+   contact.html
+   privacy-policy.html
+   disclaimer.html
+   terms-and-conditions.html
+   admit-card.html
+   answer-key.html
+   result.html
+   uttarakhand-jobs.html
+   sitemap.xml
+3) ZIP के bot folder में मौजूद sitemap_generator.py को repository के bot/sitemap_generator.py में Replace करें।
+4) सभी बदलाव Commit करके Push करें।
+5) GitHub Actions में Auto Publisher workflow सफलतापूर्वक पूरा होने दें।
+6) Live website पर सभी बदले हुए पेज खोलकर जाँचें। इसके बाद Search Console में sitemap.xml दोबारा Submit करें।
+
+महत्वपूर्ण:
+- Category pages में AUTO_CATEGORY_START और AUTO_CATEGORY_END markers सुरक्षित रखे गए हैं, इसलिए मौजूदा automatic category listing जारी रहनी चाहिए।
+- Sitemap generator अब noindex और meta-refresh redirect पेजों को sitemap से बाहर रखता है तथा दूसरे URL पर canonical वाले पेज शामिल नहीं करता।
+- Terms & Conditions अब Disclaimer पर redirect नहीं करता; इसका अलग indexable पेज बनाया गया है।
+- Contact email digitalawarehub@gmail.com रखा गया है। यदि यह वर्तमान में उपयोग किया जाने वाला संपर्क ईमेल नहीं है, तो contact.html, privacy-policy.html, disclaimer.html और terms-and-conditions.html में इसे सही ईमेल से बदलें।
+- ये बदलाव गुणवत्ता और तकनीकी संरचना सुधारते हैं; AdSense approval की गारंटी नहीं देते। आवेदन से पहले वास्तविक पेजों की तथ्य-जाँच और सभी आधिकारिक लिंक की जाँच करें।
