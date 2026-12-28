@@ -4,7 +4,7 @@ import json, logging, os, re, time, requests, io, ast
 from bs4 import BeautifulSoup
 log=logging.getLogger('EUH_AI')
 API='https://openrouter.ai/api/v1/chat/completions'
-MODEL=os.getenv('OPENROUTER_MODEL','meta/muse-ember-1.1:free')
+MODEL=os.getenv('OPENROUTER_MODEL','nvidia/nemotron-3.5-super-vl:free')
 KEY=os.getenv('OPENROUTER_API_KEY','').strip()
 BAD={'','not mentioned','not available','check notification','check official notification','as per rules','उपलब्ध नहीं','आधिकारिक अधिसूचना देखें','n/a','na','none','null','.'}
 MONTH={'jan':1,'january':1,'feb':2,'february':2,'mar':3,'march':3,'apr':4,'april':4,'may':5,'jun':6,'june':6,'jul':7,'july':7,'aug':8,'august':8,'sep':9,'sept':9,'september':9,'oct':10,'october':10,'nov':11,'november':11,'dec':12,'december':12}
@@ -408,7 +408,7 @@ Return ONLY one valid JSON object with keys: title,summary,category,post_type,de
     # Two requests maximum per candidate: configured primary model, then one
     # explicitly configured free fallback. This keeps daily free-tier usage bounded.
     fallback_raw=os.getenv('OPENROUTER_FALLBACK_MODELS',
-        'nvidia/nemotron-3-ultra-550b-a55b:free')
+        'openrouter/free')
     models=[]
     for item in [MODEL] + [x.strip() for x in fallback_raw.split(',') if x.strip()]:
         if item and item not in models: models.append(item)
