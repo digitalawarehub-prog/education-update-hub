@@ -1050,7 +1050,7 @@ def build_extra_sections(job):
             ("चयन प्रक्रिया क्या है?", f"चयन प्रक्रिया: {selection_process or 'आधिकारिक अधिसूचना में देखें'}।"),
         ]
     faq_schema = {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faq_items]}
-    faq_html = "\n".join(f'<div class="faq-item"><h3>{q}</h3><p>{a}</p></div>' for q,a in faq_items)
+    faq_html = "\n".join(f'<details class="ehu-faq-item"><summary>{q}</summary><div class="ehu-faq-answer">{a}</div></details>' for q,a in faq_items)
     current_slug = generate_slug(job.get("title", ""), job)
     if post_type == "admit-card":
         next_action_url, next_action_label = job.get("admit_card_url") or job.get("url") or "#", "📥 प्रवेश पत्र डाउनलोड करें"
@@ -1453,6 +1453,30 @@ def _usable_detail(value, field=None):
     return _ehu_old_usable_detail(value,field)
 
 _ehu_old_build_html_body=build_html_body
+
+def _ehu_table_section(title, rows, color='blue'):
+    rows = [(label, value) for label, value in rows if _good(value)]
+    if not rows:
+        return ''
+    body = ''.join(
+        f'<tr><th>{escape_html(label)}</th><td>{escape_html(_final_date(value))}</td></tr>'
+        for label, value in rows
+    )
+    return f'<section class="ehu-info-box {color}"><h2>{escape_html(title)}</h2><table class="ehu-info-table">{body}</table></section>'
+
+def _ehu_list_section(title, value, color='orange'):
+    if isinstance(value, (list, tuple)):
+        items = [str(x).strip() for x in value if str(x).strip()]
+        content = ''.join(f'<li>{escape_html(x)}</li>' for x in items)
+    else:
+        raw = str(value or '').strip()
+        if not _good(raw):
+            return ''
+        content = f'<li>{escape_html(raw)}</li>'
+    if not content:
+        return ''
+    return f'<section class="ehu-info-box {color}"><h2>{escape_html(title)}</h2><ul>{content}</ul></section>'
+
 def build_html_body(job):
     safe=dict(job)
     for k in ('summary','description','intro','how_to','department','vacancy','qualification','salary','age_limit','application_fee','selection_process','exam_date','application_start_date','last_date','notification_date'):
@@ -1461,4 +1485,60 @@ def build_html_body(job):
     if isinstance(safe.get('key_points'),list): safe['key_points']=[x for x in safe['key_points'] if not _ehu_corrupt_detail(x)]
     if isinstance(safe.get('important_notes'),list): safe['important_notes']=[x for x in safe['important_notes'] if not _ehu_corrupt_detail(x)]
     if isinstance(safe.get('faq'),list): safe['faq']=[x for x in safe['faq'] if isinstance(x,dict) and not _ehu_corrupt_detail(x.get('question')) and not _ehu_corrupt_detail(x.get('answer'))]
-    return _ehu_old_build_html_body(safe)
+
+    # Keep the existing renderer for non-recruitment posts. Recruitment posts
+    # receive a SarkariResult-inspired, responsive information-table layout.
+    if _final_type(safe) != 'recruitment':
+        return _ehu_old_build_html_body(safe)
+
+    rendered = _ehu_old_build_html_body(safe)
+    dates = _ehu_table_section('महत्वपूर्ण तिथियाँ (Important Dates)', [
+        ('ऑनलाइन आवेदन शुरू', safe.get('application_start_date')),
+        ('आवेदन की अंतिम तिथि', safe.get('last_date')),
+        ('परीक्षा तिथि', safe.get('exam_date')),
+        ('सूचना / प्रकाशन तिथि', safe.get('notification_date')),
+    ], 'green')
+    fee = _ehu_table_section('आवेदन शुल्क (Application Fee)', [
+        ('आवेदन शुल्क', safe.get('application_fee')),
+    ], 'purple')
+    age = _ehu_table_section('आयु सीमा (Age Limit)', [
+        ('आयु सीमा', safe.get('age_limit')),
+    ], 'blue')
+    vacancy = _ehu_table_section('पदों का विवरण (Vacancy Details)', [
+        ('विभाग / संस्था', safe.get('department')),
+        ('पदों की संख्या', safe.get('vacancy')),
+    ], 'pink')
+    eligibility = _ehu_list_section('शैक्षणिक योग्यता (Eligibility)', safe.get('qualification'), 'orange')
+    selection = _ehu_list_section('चयन प्रक्रिया (Selection Process)', safe.get('selection_process'), 'teal')
+    blocks = ''.join(['<div class="ehu-info-grid">', dates, fee, age, eligibility, vacancy, selection, '</div>'])
+    pattern = r'<div class="fsec"><h2>📋 मुख्य जानकारी</h2><table class="ftable">.*?</table></div>'
+    rendered, count = re.subn(pattern, blocks, rendered, count=1, flags=re.S)
+    if not count:
+        return _ehu_old_build_html_body(safe)
+    css = """<style>
+.ehu-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:26px 0}
+.ehu-info-box{min-width:0;border:1px solid #d7dfeb;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 2px 8px rgba(20,40,70,.07)}
+.ehu-info-box h2{margin:0!important;padding:12px 15px;color:#fff!important;font-size:19px!important;line-height:1.35}
+.ehu-info-box.green h2{background:#087b36}.ehu-info-box.purple h2{background:#6b21a8}.ehu-info-box.blue h2{background:#075fbd}.ehu-info-box.orange h2{background:#c65b08}.ehu-info-box.pink h2{background:#a20c78}.ehu-info-box.teal h2{background:#087e8b}
+.ehu-info-table{width:100%;border-collapse:collapse;margin:0}.ehu-info-table th,.ehu-info-table td{padding:10px 12px;border:1px solid #dce2ea;text-align:left;vertical-align:top;font-size:15px;line-height:1.5}.ehu-info-table th{width:44%;background:#f0f5fb;color:#173b69;font-weight:700}.ehu-info-box ul{margin:0;padding:13px 18px 13px 34px;line-height:1.7}.ehu-info-box li{margin:3px 0}
+/* FAQ accordion styled to match the recruitment information cards */
+.faq-section{max-width:1050px;margin:24px auto;padding:0 14px}
+.faq-section>h2{margin:0 0 12px!important;padding:13px 16px!important;background:#8b1744;color:#fff!important;border-radius:9px;font-size:20px!important;line-height:1.35}
+.ehu-faq-item{display:block;margin:8px 0;border:1px solid #dce2eb;border-radius:9px;background:#fff;overflow:hidden}
+.ehu-faq-item summary{position:relative;display:block;padding:13px 42px 13px 15px;color:#18243a;font-size:15px;font-weight:700;line-height:1.5;cursor:pointer;list-style:none}
+.ehu-faq-item summary::-webkit-details-marker{display:none}
+.ehu-faq-item summary:after{content:'+';position:absolute;right:15px;top:50%;transform:translateY(-50%);font-size:22px;color:#8b1744;font-weight:700}
+.ehu-faq-item[open] summary{background:#fff5f8;color:#8b1744;border-bottom:1px solid #ead7df}
+.ehu-faq-item[open] summary:after{content:'−'}
+.ehu-faq-answer{padding:12px 15px;color:#303b4d;font-size:14px;line-height:1.7}
+.related-posts{max-width:1050px;margin:22px auto;padding:0 14px}
+@media(max-width:700px){.ehu-info-grid{grid-template-columns:1fr;gap:13px}.ehu-info-box h2{font-size:17px!important}.ehu-info-table th,.ehu-info-table td{padding:9px;font-size:14px}.faq-section{padding:0 12px}.faq-section>h2{font-size:18px!important}.ehu-faq-item summary{font-size:14px;padding:12px 38px 12px 12px}.ehu-faq-answer{font-size:14px;padding:10px 12px}}
+</style>"""
+    return rendered.replace('</style>', '</style>'+css, 1)
+
+# FINAL BUILD OVERRIDE: keep the extra sections (FAQ, related posts, share buttons)
+# in generated pages. The previous renderer override accidentally omitted them.
+def build_html(job):
+    body = _remove_post_images(build_html_body(job))
+    extra = _remove_post_images(build_extra_sections(job))
+    return build_html_head(job) + body + extra
