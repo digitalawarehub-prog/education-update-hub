@@ -72,12 +72,12 @@ def status(j):
  return 'Active',False
 
 # Only genuine fresh opportunities should be sent to the AI editor.
-def ai_candidate(j):
+# Return a reason as well as a boolean so future zero-candidate runs are diagnosable.
+def ai_candidate_reason(j):
  t=str(j.get('title') or '').strip().casefold()
- if not t or len(t)<12: return False
+ if not t or len(t)<12: return 'TITLE_MISSING_OR_SHORT'
 
- # These are updates about an existing examination/recruitment, not fresh
- # applications. Exclude them before spending any OpenRouter calls.
+ # Updates about an existing examination/recruitment are not fresh applications.
  blocked=(
   'result','results','answer key','answer-key','admit card','admit-card',
   'hall ticket','score card','scorecard','merit list','selected candidates',
@@ -97,37 +97,52 @@ def ai_candidate(j):
   'appointment announced','information handout','exam handout',
   'phase ii handout','phase 2 handout','information bulletin'
  )
- if any(x in t for x in blocked): return False
+ if any(x in t for x in blocked): return 'EXAM_OR_SELECTION_UPDATE'
  if any(x in t for x in (
   'press release','press-release','gazette','act,','act ','rti officer',
   'rti officers','faq','notice to the candidates','marks of the candidates',
   'eligible and ineligible candidates','refund of fee','refund of fees',
   'stands cancelled','cancellation of','preference selection'
- )): return False
+ )): return 'GENERAL_NOTICE_OR_CANCELLED'
 
  years=[int(y) for y in re.findall(r'\b(20\d{2})\b',t)]
- if years and max(years) < date.today().year: return False
+ if years and max(years) < date.today().year: return 'OLD_YEAR_IN_TITLE'
 
- # Require a clear application signal. "Recruitment of" or "engagement of"
- # alone also appears in result/selection-list headings and handouts.
  direct_signals=(
   'applications are invited','application invited','apply online',
   'online application','registration from','registration starts',
   'walk-in','walk in','भर्ती','रिक्ति','आवेदन आमंत्रित',
   'ऑनलाइन आवेदन','सीधी भर्ती'
  )
- if any(x in t for x in direct_signals):
-  return True
+ if any(x in t for x in direct_signals): return ''
 
- # A title saying recruitment/engagement is accepted only when the scraped
- # record also contains verifiable application details or an official notice.
- has_recruitment_word=any(x in t for x in ('recruitment','vacancy','vacancies','engagement of','अप्रेंटिस'))
- if not has_recruitment_word:
-  return False
- has_application_evidence=any(
-  j.get(k) for k in ('last_date','application_start_date','vacancy','apply_link','notification_pdf')
+ recruitment_terms=(
+  'recruitment','vacancy','vacancies','engagement of','apprentice',
+  'apprenticeship','अप्रेंटिस','भर्ती','रिक्ति'
  )
- return bool(has_application_evidence)
+ if not any(x in t for x in recruitment_terms):
+  # Some official boards title an open vacancy as an advertisement/notification.
+  if not any(x in t for x in ('advertisement','notification for the post','career opportunity')):
+   return 'NO_RECRUITMENT_SIGNAL'
+
+ # Different source adapters use different field names for the same official PDF/link.
+ evidence_fields=(
+  'last_date','deadline','application_last_date','last_date_to_apply',
+  'closing_date','application_deadline','application_start_date',
+  'apply_link','application_link','online_application_url','vacancy',
+  'notification_pdf','official_notification_pdf','notification_pdf_url',
+  'pdf_url','notice_pdf','advertisement_pdf','official_pdf'
+ )
+ has_application_evidence=any(str(j.get(k) or '').strip() for k in evidence_fields)
+ source_url=str(j.get('url') or j.get('source_url') or j.get('official_website') or '').strip().casefold()
+ if source_url.endswith('.pdf') or '.pdf?' in source_url:
+  has_application_evidence=True
+ if not has_application_evidence:
+  return 'NO_APPLICATION_OR_OFFICIAL_DOCUMENT_EVIDENCE'
+ return ''
+
+def ai_candidate(j):
+ return not ai_candidate_reason(j)
 
 # -------------------- AdSense / Public Quality Gate --------------------
 # Keep low-value notification shells out of public pages. These records may
@@ -216,10 +231,13 @@ def main():
    log.exception('Optimizer failed; continuing with an empty fresh list')
    fresh=[]
   known_keys={key(j) for j in known if key(j)}
-  new=[]; seen=set(); rejected_type=0; rejected_duplicate=0
+  new=[]; seen=set(); rejected_type=0; rejected_duplicate=0; rejection_reasons={}; rejection_examples=[]
   for j in fresh:
-   if not ai_candidate(j):
+   reason=ai_candidate_reason(j)
+   if reason:
     rejected_type += 1
+    rejection_reasons[reason]=rejection_reasons.get(reason,0)+1
+    if len(rejection_examples)<12: rejection_examples.append((reason,str(j.get('title') or '')[:180]))
     continue
    k=key(j)
    if k and k not in known_keys and k not in seen:
@@ -249,6 +267,9 @@ def main():
   max_candidate_attempts=min(len(new), MAX_CANDIDATE_ATTEMPTS)
   log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | MaxAttempts=%d | Target=%d | RejectedType=%d | Duplicate=%d',
            len(old),len(archive),len(fresh),len(new),max_candidate_attempts,MAX_AI,rejected_type,rejected_duplicate)
+  log.info('AI CANDIDATE REJECTION REASONS | %s', json.dumps(rejection_reasons,ensure_ascii=False,sort_keys=True))
+  for reason,title in rejection_examples:
+   log.info('AI CANDIDATE SKIPPED | %s | %s',reason,title)
   if len(new)<MAX_AI:
    log.warning('AI_TARGET_LIMITED | Only %d genuinely new eligible source(s) found; will not recycle old posts',len(new))
   from ai_editor import enrich
