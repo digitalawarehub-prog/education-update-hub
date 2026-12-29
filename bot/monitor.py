@@ -10,7 +10,7 @@ from html_generator import generate_all,clean_output_directory
 import homepage,category_generator
 from sitemap_generator import update_sitemap
 logging.basicConfig(level=logging.INFO,format='%(asctime)s | %(levelname)s | %(message)s'); log=logging.getLogger('EUH_FINAL')
-MAX_AI=int(os.getenv('MAX_AI_POSTS_PER_RUN','5')); CANDIDATES=max(120,MAX_AI*24); ROOT=Path(__file__).resolve().parent.parent; ARCH=ROOT/'database'/'archive.json'
+MAX_AI=int(os.getenv('MAX_AI_POSTS_PER_RUN','5')); CANDIDATES=max(200,MAX_AI*40); MAX_CANDIDATE_ATTEMPTS=max(20,MAX_AI*4); ROOT=Path(__file__).resolve().parent.parent; ARCH=ROOT/'database'/'archive.json'
 def norm(x): return (x[0] or [],x[1] or []) if isinstance(x,tuple) else (x or [],[])
 def scrape_compat(s):
  p=inspect.signature(scrape_all_sources).parameters
@@ -195,7 +195,9 @@ def main():
   log.info('Education Update Hub | FINAL AI PUBLISHER')
   sources=SourceManager().get_html_sources(); raw,failed=norm(scrape_compat(sources)); parsed=parse_jobs(raw)
   log.info('Links=%d FailedSources=%d Parsed=%d',len(raw),len(failed),len(parsed))
-  if not parsed:return
+  if not parsed:
+   log.error('NO_PARSED_SOURCE_RECORDS | Scraper returned no usable job URLs; no new post can be published.')
+   return
   old=unique(load_jobs())
   archive=load_arch()
   # Use ALL existing live + archived records for deduplication. This prevents
@@ -214,12 +216,16 @@ def main():
    log.exception('Optimizer failed; continuing with an empty fresh list')
    fresh=[]
   known_keys={key(j) for j in known if key(j)}
-  new=[]; seen=set()
+  new=[]; seen=set(); rejected_type=0; rejected_duplicate=0
   for j in fresh:
-   if not ai_candidate(j): continue
+   if not ai_candidate(j):
+    rejected_type += 1
+    continue
    k=key(j)
    if k and k not in known_keys and k not in seen:
     seen.add(k); new.append(j)
+   else:
+    rejected_duplicate += 1
    if len(new)>=CANDIDATES: break
   # Rank a larger candidate pool instead of taking only the first five.
   # The previous code selected exactly five sources; if those five failed
@@ -239,9 +245,10 @@ def main():
    score += min(source_len,5000)/500
    return (-score, -source_len, str(j.get('title') or '').casefold())
 
-  new=sorted(new,key=rank_candidate)[:max(10,MAX_AI*3)]
-  max_candidate_attempts=min(len(new), max(10, MAX_AI*3))
-  log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | MaxAttempts=%d | Target=%d',len(old),len(archive),len(fresh),len(new),max_candidate_attempts,MAX_AI)
+  new=sorted(new,key=rank_candidate)[:max(30,MAX_AI*8)]
+  max_candidate_attempts=min(len(new), MAX_CANDIDATE_ATTEMPTS)
+  log.info('NEW POST SELECTION | Existing=%d | Archived=%d | FreshValid=%d | AIEligible=%d | MaxAttempts=%d | Target=%d | RejectedType=%d | Duplicate=%d',
+           len(old),len(archive),len(fresh),len(new),max_candidate_attempts,MAX_AI,rejected_type,rejected_duplicate)
   if len(new)<MAX_AI:
    log.warning('AI_TARGET_LIMITED | Only %d genuinely new eligible source(s) found; will not recycle old posts',len(new))
   from ai_editor import enrich

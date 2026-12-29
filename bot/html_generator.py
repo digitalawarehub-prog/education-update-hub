@@ -992,25 +992,29 @@ def build_html_body(job):
 # ==========================================================
 
 def _ehu_related_post_title(post):
-    """Read the real display title from a generated post, not its filename slug."""
+    """Return the actual article title, avoiding hash/slug labels in related cards."""
     try:
         content = post.read_text(encoding="utf-8", errors="replace")
     except OSError:
         content = ""
     patterns = (
-        r'<h1\b[^>]*class=["\'][^"\']*(?:ftitle|post-title)[^"\']*["\'][^>]*>(.*?)</h1>',
+        r'<h1\b[^>]*>(.*?)</h1>',
+        r'<meta\b[^>]*property=["\']og:title["\'][^>]*content=["\']([^"\']+)["\']',
+        r'<meta\b[^>]*content=["\']([^"\']+)["\'][^>]*property=["\']og:title["\']',
         r'<title[^>]*>(.*?)</title>',
     )
     for pattern in patterns:
         match = re.search(pattern, content, flags=re.I | re.S)
-        if match:
-            value = re.sub(r"<[^>]+>", " ", match.group(1))
-            value = html.unescape(re.sub(r"\s+", " ", value)).strip()
-            value = re.sub(r"\s*[|–-]\s*Education Update Hub\s*$", "", value, flags=re.I)
-            if value:
-                return value
-    # Last-resort readable fallback for older files without a title element.
-    return re.sub(r"[-_]+", " ", post.stem).strip().title()
+        if not match:
+            continue
+        value = re.sub(r"<[^>]+>", " ", match.group(1))
+        value = html.unescape(re.sub(r"\s+", " ", value)).strip()
+        value = re.sub(r"\s*[|–-]\s*Education Update Hub\s*$", "", value, flags=re.I)
+        if value:
+            return value
+    readable = re.sub(r"-[0-9a-f]{6,}$", "", post.stem, flags=re.I)
+    readable = re.sub(r"[-_]+", " ", readable).strip()
+    return readable.title() if readable else "संबंधित अपडेट"
 
 
 def build_extra_sections(job):
@@ -1126,6 +1130,12 @@ def build_extra_sections(job):
     )
     share_url = escape_html(post_site_url(job))
     template = """
+<!-- ================= FAQ ================= -->
+<section class="faq-section">
+<h2>अक्सर पूछे जाने वाले प्रश्न</h2>
+FAQ_HTML
+</section>
+
 <!-- ================= SHARE ================= -->
 <section class="share-section">
 <h2>📤 इस अपडेट को साझा करें</h2>
@@ -1135,12 +1145,6 @@ def build_extra_sections(job):
 <a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?url=SHARE_URL">Twitter</a>
 <a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=SHARE_URL">Facebook</a>
 </div>
-</section>
-
-<!-- ================= FAQ ================= -->
-<section class="faq-section">
-<h2>अक्सर पूछे जाने वाले प्रश्न</h2>
-FAQ_HTML
 </section>
 
 <!-- ================= RELATED POSTS ================= -->
@@ -1449,6 +1453,9 @@ def _final_type(j):
     return classify(j.get('title'))[0]
 
 def _final_status(j):
+    explicit = str(j.get('status') or '').strip().casefold()
+    if j.get('is_expired') or explicit in {'application closed', 'closed', 'expired'} or explicit.startswith('archived'):
+        return 'Application Closed'
     d=_deadline(j)
     return 'Application Closed' if d and d < datetime.now(TIMEZONE).date() else 'Active'
 
@@ -1546,6 +1553,17 @@ def build_html_body(job):
         return _ehu_old_build_html_body(safe)
 
     rendered = _ehu_old_build_html_body(safe)
+    # FAQ is emitted exactly once by build_extra_sections(), after the
+    # information cards. Remove legacy inline FAQ markup from older templates.
+    rendered = re.sub(
+        r'<div\b[^>]*class=["\'][^"\']*\bfsec\b[^"\']*["\'][^>]*>\s*'
+        r'<h2[^>]*>[^<]*(?:अक्सर पूछे जाने वाले प्रश्न|Frequently Asked Questions|FAQ)[^<]*</h2>.*?</div>',
+        '', rendered, flags=re.I | re.S
+    )
+    rendered = re.sub(
+        r'<section\b[^>]*class=["\'][^"\']*\bfaq-section\b[^"\']*["\'][^>]*>.*?</section>',
+        '', rendered, flags=re.I | re.S
+    )
     dates = _ehu_table_section('महत्वपूर्ण तिथियाँ (Important Dates)', [
         ('ऑनलाइन आवेदन शुरू', safe.get('application_start_date')),
         ('आवेदन की अंतिम तिथि', safe.get('last_date')),
@@ -1569,6 +1587,16 @@ def build_html_body(job):
     rendered, count = re.subn(pattern, blocks, rendered, count=1, flags=re.S)
     if not count:
         return _ehu_old_build_html_body(safe)
+    rendered = re.sub(
+        r'<div class="fsec"><h2>🧭 आगे क्या करें\?</h2><p>(.*?)</p></div>',
+        r'<section class="ehu-info-box purple"><h2>📝 आवेदन कैसे करें (How to Apply)</h2><ul><li>\1</li></ul></section>',
+        rendered, flags=re.S
+    )
+    rendered = re.sub(
+        r'<div class="fsec"><h2>⚠️ महत्वपूर्ण बातें</h2><ul>(.*?)</ul></div>',
+        r'<section class="ehu-info-box orange"><h2>⚠️ महत्वपूर्ण निर्देश</h2><ul>\1</ul></section>',
+        rendered, flags=re.S
+    )
     css = """<style>
 .ehu-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:26px 0}
 .ehu-info-box{min-width:0;border:1px solid #d7dfeb;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 2px 8px rgba(20,40,70,.07)}

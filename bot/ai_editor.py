@@ -81,9 +81,10 @@ def _fetch_page_and_pdf(url):
 
 def source_text(job):
     text=clean(job.get('content') or job.get('description') or job.get('notification_text_clean') or job.get('notification_text'))
-    url=clean(job.get('url'))
+    url=clean(job.get('url') or job.get('source_url') or job.get('official_website') or job.get('link'))
     pdf=clean(job.get('notification_pdf') or job.get('official_notification_pdf') or
-              job.get('notification_pdf_url') or job.get('pdf_url') or job.get('notice_pdf'))
+              job.get('notification_pdf_url') or job.get('pdf_url') or job.get('notice_pdf') or
+              job.get('advertisement_pdf') or job.get('official_pdf'))
 
     # A short listing page is often only a button/title shell. Always try the
     # attached notification PDF first, then discover a PDF from the official page.
@@ -91,6 +92,11 @@ def source_text(job):
         pdf_text=_pdf_text(pdf)
         if len(pdf_text)>=300:
             return pdf_text[:26000]
+
+    if url and len(text)<900 and (url.casefold().endswith('.pdf') or 'application/pdf' in url.casefold()):
+        direct_pdf_text=_pdf_text(url)
+        if len(direct_pdf_text)>=300:
+            return direct_pdf_text[:26000]
 
     if url and len(text)<900:
         page_text, discovered_pdf=_fetch_page_and_pdf(url)
@@ -108,11 +114,17 @@ def source_text(job):
     # Last factual context: already-extracted fields.
     if len(text)<120:
         parts=[]
-        for label,key in (('Vacancy','vacancy'),('Qualification','qualification'),('Salary','salary'),('Age','age_limit'),('Fee','application_fee'),('Selection','selection_process'),('Last date','last_date')):
+        for label,key in (
+            ('Department','department'),('Vacancy','vacancy'),('Qualification','qualification'),
+            ('Salary','salary'),('Age','age_limit'),('Fee','application_fee'),
+            ('Selection','selection_process'),('Application start','application_start_date'),
+            ('Last date','last_date'),('Exam date','exam_date'),
+            ('Notification date','notification_date')
+        ):
             v=clean(job.get(key))
             if v: parts.append(f'{label}: {v}')
         if parts:
-            text=clean(' | '.join(parts))
+            text=clean('Official listing title: '+clean(job.get('title'))+' | '+' | '.join(parts))
     return text[:26000]
 
 def classify(title):
@@ -479,6 +491,15 @@ Return ONLY one valid JSON object with keys: title,summary,category,post_type,de
         if typ!='recruitment':
             raise RuntimeError('AI_NON_RECRUITMENT_OUTPUT')
         typ,cat='recruitment','Recruitment'
+    # The source title determines the content type. A model may produce a
+    # shorter display title that omits the word "recruitment"; that must not
+    # cause a genuine recruitment notice to be rejected as a generic notice.
+    if forced == 'recruitment':
+        typ, cat = 'recruitment', 'Recruitment'
+        generated_title = clean(ai.get('title'))
+        recruitment_markers = ('recruitment', 'vacancy', 'vacancies', 'भर्ती', 'रिक्ति', 'आवेदन')
+        if not any(marker in generated_title.casefold() for marker in recruitment_markers):
+            ai['title'] = clean(job.get('title')) or generated_title
     out['post_type']=typ; out['category']=cat
     for k in ('title','summary','department','vacancy','qualification','salary','age_limit','application_fee','selection_process','exam_date','application_start_date','last_date','notification_date','intro','how_to'):
         v=clean(ai.get(k))
