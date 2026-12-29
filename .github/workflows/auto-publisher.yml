@@ -47,7 +47,7 @@ jobs:
           MAX_AI_POSTS_PER_RUN: "5"
         run: python -u bot/monitor.py
 
-      - name: Clean up existing post FAQ and related titles
+      - name: Re-render existing posts with the current table and single-FAQ template
         run: python -u bot/migrate_existing_posts.py
 
       - name: Commit and Push
