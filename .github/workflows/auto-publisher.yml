@@ -47,6 +47,9 @@ jobs:
           MAX_AI_POSTS_PER_RUN: "5"
         run: python -u bot/monitor.py
 
+      - name: Clean up existing post FAQ and related titles
+        run: python -u bot/migrate_existing_posts.py
+
       - name: Commit and Push
         run: |
           git config user.name "github-actions[bot]"
