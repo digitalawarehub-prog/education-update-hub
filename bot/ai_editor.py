@@ -488,8 +488,9 @@ Return ONLY one valid JSON object with keys: title,summary,category,post_type,de
     elif forced=='recruitment':
         # Never allow an AI rewrite of a recruitment source to become a notice,
         # admit card, result or other non-recruitment article.
-        if typ!='recruitment':
-            raise RuntimeError('AI_NON_RECRUITMENT_OUTPUT')
+        # The source title is authoritative for the post type. The model may
+        # shorten/rephrase the display title and omit recruitment keywords;
+        # do not reject an otherwise valid recruitment article for that reason.
         typ,cat='recruitment','Recruitment'
     # The source title determines the content type. A model may produce a
     # shorter display title that omits the word "recruitment"; that must not
