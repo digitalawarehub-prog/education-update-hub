@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import logging
 import re
+import threading
 from datetime import date, datetime
 from urllib.parse import urljoin
 
@@ -35,6 +36,34 @@ from filters import classify_post
 
 urllib3.disable_warnings(InsecureRequestWarning)
 logger = logging.getLogger(__name__)
+
+# Shared, per-run caches: the same official page/PDF is often referenced by
+# many regional/source adapters. Cache empty results too, so blocked or dead
+# URLs are not requested hundreds of times in one GitHub Actions run.
+_FETCH_CACHE = {}
+_PDF_CACHE = {}
+_FETCH_LOCKS = {}
+_PDF_LOCKS = {}
+_CACHE_GUARD = threading.Lock()
+
+
+def _cached_url_call(cache, locks, url, callback):
+    key = str(url or "").strip()
+    if not key:
+        return ""
+    with _CACHE_GUARD:
+        if key in cache:
+            return cache[key]
+        lock = locks.setdefault(key, threading.Lock())
+    with lock:
+        with _CACHE_GUARD:
+            if key in cache:
+                return cache[key]
+        value = callback()
+        with _CACHE_GUARD:
+            cache[key] = value or ""
+            locks.pop(key, None)
+        return value or ""
 
 
 class BaseAdapter:
@@ -105,7 +134,14 @@ class BaseAdapter:
     )
 
     def __init__(self):
-        retry = Retry(total=0, connect=0, read=0, backoff_factor=0, status_forcelist=[])
+        # One bounded retry helps transient government-site timeouts without
+        # repeatedly hammering 403/404 pages or slowing the entire run.
+        retry = Retry(
+            total=1, connect=1, read=1, status=1, backoff_factor=0.4,
+            status_forcelist=(429, 500, 502, 503, 504),
+            allowed_methods=frozenset(("GET",)),
+            respect_retry_after_header=True,
+        )
         adapter = HTTPAdapter(max_retries=retry)
         self.session = requests.Session()
         self.session.headers.update({
@@ -117,10 +153,12 @@ class BaseAdapter:
         self.session.mount("http://", adapter)
 
     def fetch(self, url: str) -> str:
-        if not url:
-            return ""
+        return _cached_url_call(_FETCH_CACHE, _FETCH_LOCKS, url,
+                                lambda: self._fetch_uncached(url))
+
+    def _fetch_uncached(self, url: str) -> str:
         try:
-            r = self.session.get(url, timeout=(5, 12), allow_redirects=True, verify=False)
+            r = self.session.get(url, timeout=(8, 20), allow_redirects=True, verify=False)
             if r.status_code >= 400:
                 logger.warning("Source skipped HTTP %s: %s", r.status_code, url)
                 return ""
@@ -436,8 +474,10 @@ class BaseAdapter:
         return (useful / max(len(text), 1)) * 0.6 + min(words / 2500, 1.0) * 0.4 + (0.15 if devanagari else 0.0)
 
     def extract_pdf_text(self, pdf_url):
-        if not pdf_url:
-            return ""
+        return _cached_url_call(_PDF_CACHE, _PDF_LOCKS, pdf_url,
+                                lambda: self._extract_pdf_text_uncached(pdf_url))
+
+    def _extract_pdf_text_uncached(self, pdf_url):
         try:
             r = self.session.get(
                 pdf_url, timeout=(10, 45), allow_redirects=True, verify=False,
