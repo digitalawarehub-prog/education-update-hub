@@ -991,6 +991,28 @@ def build_html_body(job):
 # Part 4 : FAQ + Share + Related Posts + Footer
 # ==========================================================
 
+def _ehu_related_post_title(post):
+    """Read the real display title from a generated post, not its filename slug."""
+    try:
+        content = post.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        content = ""
+    patterns = (
+        r'<h1\b[^>]*class=["\'][^"\']*(?:ftitle|post-title)[^"\']*["\'][^>]*>(.*?)</h1>',
+        r'<title[^>]*>(.*?)</title>',
+    )
+    for pattern in patterns:
+        match = re.search(pattern, content, flags=re.I | re.S)
+        if match:
+            value = re.sub(r"<[^>]+>", " ", match.group(1))
+            value = html.unescape(re.sub(r"\s+", " ", value)).strip()
+            value = re.sub(r"\s*[|–-]\s*Education Update Hub\s*$", "", value, flags=re.I)
+            if value:
+                return value
+    # Last-resort readable fallback for older files without a title element.
+    return re.sub(r"[-_]+", " ", post.stem).strip().title()
+
+
 def build_extra_sections(job):
     title = escape_html(localized_title(job))
     summary = escape_html(localized_summary(job))
@@ -1049,8 +1071,35 @@ def build_extra_sections(job):
             ("आवेदन की अंतिम तिथि क्या है?", f"अंतिम तिथि: {deadline_text}।"),
             ("चयन प्रक्रिया क्या है?", f"चयन प्रक्रिया: {selection_process or 'आधिकारिक अधिसूचना में देखें'}।"),
         ]
+    # Prefer source-specific FAQ supplied with the job, then fill up to seven
+    # with safe generated questions. De-duplicate normalized question text.
+    if post_type == "recruitment":
+        supplied = []
+        raw_faq = job.get("faq") or []
+        if isinstance(raw_faq, list):
+            for item in raw_faq:
+                if not isinstance(item, dict):
+                    continue
+                q = str(item.get("question") or "").strip()
+                a = str(item.get("answer") or "").strip()
+                if q and a and not _ehu_corrupt_detail(q) and not _ehu_corrupt_detail(a):
+                    supplied.append((q, a))
+        combined, seen_questions = [], set()
+        for q, a in supplied + faq_items:
+            key = re.sub(r"[^a-z0-9\u0900-\u097f]+", "", q.casefold())
+            if not key or key in seen_questions:
+                continue
+            seen_questions.add(key)
+            combined.append((q, a))
+            if len(combined) >= 7:
+                break
+        faq_items = combined
+
     faq_schema = {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faq_items]}
-    faq_html = "\n".join(f'<details class="ehu-faq-item"><summary>{q}</summary><div class="ehu-faq-answer">{a}</div></details>' for q,a in faq_items)
+    faq_html = "\n".join(
+        f'<details class="ehu-faq-item"><summary>{escape_html(q)}</summary><div class="ehu-faq-answer">{escape_html(a)}</div></details>'
+        for q,a in faq_items
+    )
     current_slug = generate_slug(job.get("title", ""), job)
     if post_type == "admit-card":
         next_action_url, next_action_label = job.get("admit_card_url") or job.get("url") or "#", "📥 प्रवेश पत्र डाउनलोड करें"
@@ -1071,7 +1120,10 @@ def build_extra_sections(job):
         related.append(post)
         if len(related) == 4:
             break
-    related_html = "".join(f'<div class="related-card"><a href="../../generated/posts/{escape_html(post.name)}"><h3>{escape_html(post.stem.replace("-", " ").title())}</h3></a></div>' for post in related)
+    related_html = "".join(
+        f'<div class="related-card"><a href="../../generated/posts/{escape_html(post.name)}"><h3>{escape_html(_ehu_related_post_title(post))}</h3></a></div>'
+        for post in related
+    )
     share_url = escape_html(post_site_url(job))
     template = """
 <!-- ================= SHARE ================= -->
@@ -1421,7 +1473,9 @@ def build_html_body(job):
     row('सूचना / प्रकाशन तिथि','notification_date')
     points=''.join(f'<li>{escape_html(x)}</li>' for x in (job.get('key_points') or []) if str(x).strip())
     notes=''.join(f'<li>{escape_html(x)}</li>' for x in (job.get('important_notes') or []) if str(x).strip())
-    faq=''.join(f'<details><summary>{escape_html(x.get("question"))}</summary><p>{escape_html(x.get("answer"))}</p></details>' for x in (job.get('faq') or []) if isinstance(x,dict) and x.get('question') and x.get('answer'))
+    # FAQ is rendered once by build_extra_sections(). Keeping a second copy
+    # inside the article caused duplicate FAQ blocks on recruitment posts.
+    faq = ''
     official=escape_html(job.get('official_website') or job.get('url') or ''); pdf=escape_html(job.get('notification_pdf') or job.get('official_notification_pdf') or ''); apply=escape_html(job.get('apply_link') or '')
     actions=[]
     if typ=='recruitment' and apply: actions.append(f'<a class="fbtn apply" href="{apply}" target="_blank" rel="noopener">🚀 ऑनलाइन आवेदन करें</a>')
