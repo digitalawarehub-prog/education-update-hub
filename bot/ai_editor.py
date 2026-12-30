@@ -138,6 +138,17 @@ def classify(title):
     if any(x in t for x in ('walk-in interview','walk in interview','interview schedule','interview','साक्षात्कार')): return 'interview','Interview'
     if any(x in t for x in ('examination schedule','exam schedule','exam date','examination date','schedule updated','important notice','notice regarding','regarding the examination','परीक्षा के आयोजन','परीक्षा तिथि','महत्वपूर्ण सूचना','सूचना')) and not any(x in t for x in ('applications are invited','application invited','apply online','online application','आवेदन आमंत्रित','ऑनलाइन आवेदन')): return 'notice','Notice'
     if any(x in t for x in ('recruitment','vacancy','vacancies','applications are invited','application invited','apply online','engagement of','appointment of','भर्ती','रिक्ति','आवेदन आमंत्रित')): return 'recruitment','Recruitment'
+    # Official institutions often use "Advertisement No. ... for the post
+    # of Professor/Officer/Engineer" instead of the word Recruitment. Treat
+    # this only as a candidate signal; enrich() still requires source evidence
+    # and the prompt/quality checks decide whether applications are actually open.
+    role_terms=('professor','lecturer','faculty','teacher','engineer','officer',
+                'scientist','technician','research fellow','junior fellow',
+                'senior fellow','assistant','कर्मचारी','अधिकारी','शिक्षक',
+                'प्रोफेसर','व्याख्याता')
+    if (any(x in t for x in ('advertisement','advt','विज्ञापन','notification for the post'))
+            and any(x in t for x in role_terms)):
+        return 'recruitment','Recruitment'
     return 'notice','Notice'
 
 def parse_json(v):

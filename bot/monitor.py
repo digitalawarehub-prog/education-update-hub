@@ -146,7 +146,22 @@ def ai_candidate_reason(j):
  source_url=str(j.get('url') or j.get('source_url') or j.get('official_website') or '').strip().casefold()
  if source_url.endswith('.pdf') or '.pdf?' in source_url:
   has_application_evidence=True
- if not has_application_evidence:
+ # Some official university/department career pages publish only a title
+ # such as "Advertisement No. ... for the post of Professor" and expose the
+ # PDF behind a button or a detail page. Do not reject these before the AI
+ # editor gets a chance to fetch and verify the official source.
+ role_terms=(
+  'professor','associate professor','assistant professor','lecturer',
+  'teacher','faculty','engineer','officer','scientist','technician',
+  'research fellow','junior fellow','senior fellow','assistant',
+  'कर्मचारी','अधिकारी','शिक्षक','प्रोफेसर','व्याख्याता'
+ )
+ advertisement_signal=any(x in t for x in (
+  'advertisement','advt','advertisement no','notification for the post',
+  'विज्ञापन','अधिसूचना'
+ ))
+ named_post=any(x in t for x in role_terms)
+ if not has_application_evidence and not (advertisement_signal and named_post and source_url.startswith(('http://','https://'))):
   return 'NO_APPLICATION_OR_OFFICIAL_DOCUMENT_EVIDENCE'
  return ''
 
