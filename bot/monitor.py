@@ -93,11 +93,20 @@ def ai_candidate_reason(j):
   'list of candidates','candidate shortlisted','selected in second wait list',
   'second wait list','backlog vacancies (preliminary examination',
   'vice chancellor','vice-chancellor','kulapati','re-appointed','reappointed',
+  'document correction','correction window','correction facility','application correction',
+  'edit window','editing window','extension of application','last date extended',
+  'application deadline extended','revised last date','date extension',
   'second term','कार्यकाल','कुलपति','पुनः नियुक्त','नियुक्त किया गया',
   'appointment announced','information handout','exam handout',
   'phase ii handout','phase 2 handout','information bulletin'
  )
  if any(x in t for x in blocked): return 'EXAM_OR_SELECTION_UPDATE'
+
+ # Do not spend AI calls on records whose structured application deadline has
+ # already passed. The same check is repeated after enrichment because some
+ # adapters expose the deadline only in the official PDF text.
+ raw_deadline=deadline(j)
+ if raw_deadline and raw_deadline < date.today(): return 'EXPIRED_APPLICATION_DEADLINE'
  if any(x in t for x in (
   'press release','press-release','gazette','act,','act ','rti officer',
   'rti officers','faq','notice to the candidates','marks of the candidates',
@@ -280,7 +289,28 @@ def main():
    if candidate_attempts>=max_candidate_attempts:break
    candidate_attempts += 1
    try:
-    j=enrich(dict(raw_job)); j['ai_generated']=True; j['site_published_at']=datetime.now().strftime('%Y-%m-%d'); j['status'],j['is_expired']=status(j); made.append(j); log.info('AI OK | %s | %s',j.get('title'),j.get('category'))
+    j=enrich(dict(raw_job))
+    j['ai_generated']=True
+    j['site_published_at']=datetime.now().strftime('%Y-%m-%d')
+
+    # Only a positively classified recruitment article can enter the public
+    # recruitment pipeline. AI-generated Notice/Result/Admit Card items are
+    # discarded here rather than being added to archive.json as low-value pages.
+    post_type=str(j.get('post_type') or '').strip().casefold().replace('_','-')
+    category=str(j.get('category') or '').strip().casefold()
+    if post_type not in {'recruitment','recruit'} and 'recruit' not in category:
+     log.info('AI REJECTED | NOT_RECRUITMENT | %s | post_type=%s | category=%s',
+              raw_job.get('title'),post_type,category)
+     continue
+
+    j['status'],j['is_expired']=status(j)
+    if j['is_expired']:
+     log.info('AI REJECTED | EXPIRED_APPLICATION | %s | last_date=%s',
+              raw_job.get('title'),j.get('last_date') or '')
+     continue
+
+    made.append(j)
+    log.info('AI OK | %s | %s',j.get('title'),j.get('category'))
    except RuntimeError as e:
     if str(e).startswith(('OPENROUTER_RATE_LIMIT','OPENROUTER_DAILY_LIMIT')):log.error('OpenRouter limit -> STOP AI safely: %s',e);break
     log.warning('AI skipped: %s | %s',raw_job.get('title'),e)
