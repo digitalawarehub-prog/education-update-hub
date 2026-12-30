@@ -639,22 +639,28 @@ def detect_categories(job):
     elif any(x in title_only for x in ("recruitment", "vacancy", "apply online", "registration from", "applications are invited", "भर्ती", "विज्ञापन", "अधिसूचना")):
         explicit_type = "recruitment"
 
-    # Persisted post_type is the strongest signal when available. It is set
-    # title-first by the optimizer/adapter and prevents a recruitment PDF from
-    # contaminating Admit Card/Result/Answer Key categories.
-    persisted_type = safe(job.get("post_type")).lower().strip()
-    if persisted_type in {"admit-card", "answer-key", "result", "syllabus", "scholarship", "recruitment"}:
-        explicit_type = persisted_type
+    # Persisted post_type is the authoritative content classification. Never
+    # reclassify a confirmed recruitment post because its title/description
+    # mentions an exam, result, syllabus, entrance test, or call letter.
+    persisted_type = safe(job.get("post_type")).lower().strip().replace("_", "-")
+    if persisted_type in {"admit-card", "answer-key", "result", "syllabus", "scholarship", "entrance", "entrance-exam", "recruitment"}:
+        explicit_type = "entrance-exams" if persisted_type in {"entrance", "entrance-exam"} else persisted_type
+    elif safe(job.get("category")).strip().casefold() in {"recruitment", "latest jobs", "latest job"}:
+        # Legacy records may not have post_type. Keep a clear Recruitment
+        # category as recruitment unless the title itself is an explicit
+        # post-exam update (e.g. Recruitment Exam Result).
+        explicit_type = "recruitment"
 
-    if explicit_type:
-        if explicit_type == "recruitment":
-            add("latest-jobs")
-            # Remove incompatible content pages that may have been left in an
-            # old record by an earlier classifier.
-            matched[:] = [p for p in matched if p not in {"admit-card", "answer-key", "result", "syllabus", "scholarship"}]
-        else:
-            add(explicit_type)
-            matched[:] = [p for p in matched if p not in {"latest-jobs", "admit-card", "answer-key", "result", "syllabus", "scholarship"} or p == explicit_type]
+    non_recruitment_pages = {
+        "admit-card", "answer-key", "result", "syllabus", "scholarship",
+        "entrance-exams", "teaching-exams", "ctet", "utet", "deled",
+    }
+    if explicit_type == "recruitment":
+        add("latest-jobs")
+        matched[:] = [p for p in matched if p not in non_recruitment_pages]
+    elif explicit_type:
+        add(explicit_type)
+        matched[:] = [p for p in matched if p not in (non_recruitment_pages | {"latest-jobs"}) or p == explicit_type]
 
     # A post can belong to both a location bucket and a content bucket.
     # Do not stop after adding Latest Jobs/Recruitment; otherwise Railway,
@@ -678,9 +684,9 @@ def detect_categories(job):
             continue
         if page == "upsc" and not is_upsc_identity:
             continue
-        if explicit_type and page in {"admit-card", "answer-key", "result", "syllabus", "scholarship"} and page != explicit_type:
+        if explicit_type and page in non_recruitment_pages and page != explicit_type:
             continue
-        if explicit_type == "recruitment" and page in {"admit-card", "answer-key", "result", "syllabus", "scholarship"}:
+        if explicit_type == "recruitment" and page in non_recruitment_pages:
             continue
         signal_text = banking_text if page == "banking" else primary_content_text
         if _any_keyword(signal_text, signals):

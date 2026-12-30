@@ -906,10 +906,20 @@ def _job_details(job):
 
 
 def _post_category_type(job):
-    raw=str(job.get("category","") or "").casefold()
+    raw=str(job.get("category","") or "").strip().casefold()
     title=str(job.get("title","") or "").casefold()
-    ptype=str(job.get("post_type","") or "").casefold()
-    blob=f"{raw} {title} {ptype}"
+    ptype=str(job.get("post_type","") or "").strip().casefold().replace("_", "-")
+
+    # The saved classification wins over incidental words in a recruitment
+    # title such as "exam", "result", "syllabus" or "entrance".
+    if ptype in {"recruitment", "recruit"}:
+        return "recruitment"
+    if ptype in {"admit-card", "answer-key", "result", "syllabus", "scholarship", "entrance", "entrance-exam", "interview", "notice"}:
+        return "entrance" if ptype in {"entrance", "entrance-exam"} else ptype
+    if raw in {"recruitment", "latest jobs", "latest job"}:
+        return "recruitment"
+
+    blob=f"{raw} {title}"
     if "admit" in blob or any(x in title for x in ("admit card","hall ticket","call letter","प्रवेश पत्र")): return "admit-card"
     if "answer" in blob or "answer key" in title or "उत्तर कुंजी" in title: return "answer-key"
     if "result" in blob or re.search(r"\bresult\b|\bmerit list\b|\bscore ?card\b|परिणाम",title): return "result"
